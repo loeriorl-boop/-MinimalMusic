@@ -1,6 +1,6 @@
 name: Build Minimal Music Test APK
 
-on:
+‘on’:
 workflow_dispatch:
 push:
 branches:
@@ -33,6 +33,7 @@ steps:
   - name: Change package name for test version
     run: |
       sed -i "s/applicationId .*/applicationId 'com.example.minimalmusic.test'/" source/MinimalMusic/app/build.gradle
+      grep -n "applicationId" source/MinimalMusic/app/build.gradle
   - name: Build debug APK
     run: gradle --no-daemon -p source/MinimalMusic :app:assembleDebug
   - name: Upload APK artifact
