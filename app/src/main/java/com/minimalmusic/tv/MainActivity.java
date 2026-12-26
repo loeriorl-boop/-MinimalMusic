@@ -379,8 +379,8 @@ public class MainActivity extends Activity {
                                 .setItems(new String[]{"订阅播客","取消订阅"},(dialog,choice)->{
                                     int t=choice==0?1:0;
                                     io.execute(()->{try{
-                                        JSONObject result=get(apiBase+"/dj/sub?rid="+rid+"&t="+t);
-                                        boolean ok=result.optInt("code",0)==200;
+                                        JSONObject subResult=get(apiBase+"/dj/sub?rid="+rid+"&t="+t);
+                                        boolean ok=subResult.optInt("code",0)==200;
                                         runOnUiThread(()->playbackState.setText(ok?(t==1?"已提交订阅":"已取消订阅"):"订阅操作失败"));
                                     }catch(Exception e){runOnUiThread(()->playbackState.setText("播客订阅接口暂不可用"));}});
                                 }).setNegativeButton("关闭",null).show();
