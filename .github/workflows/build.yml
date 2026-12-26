@@ -1,1 +1,250 @@
-{"name":"MinimalMusic Android Build","on":{"workflow_dispatch":{}},"permissions":{"contents":"read"},"jobs":{"build":{"runs-on":"ubuntu-latest","steps":[{"name":"Checkout repository","uses":"actions/checkout@v4"},{"name":"Set up Java","uses":"actions/setup-java@v4","with":{"distribution":"temurin","java-version":"17"}},{"name":"Set up Android SDK","uses":"android-actions/setup-android@v3"},{"name":"Build APK","shell":"bash","run":"set -euo pipefail\nmkdir -p source output\nunzip -q MinimalMusic-Android-source.zip -d source\nWRAPPER=\"$(find source -type f -name gradlew -print -quit)\"\nif [ -z \"$WRAPPER\" ]; then echo 'ERROR: gradlew not found in source ZIP'; find source -maxdepth 4 -type f | head -80; exit 1; fi\nPROJECT_DIR=\"$(dirname \"$WRAPPER\")\"\nchmod +x \"$WRAPPER\"\ncd \"$PROJECT_DIR\"\n./gradlew --no-daemon assembleDebug\nAPK=\"$(find . -type f -path '*/build/outputs/apk/*/*.apk' -print -quit)\"\nif [ -z \"$APK\" ]; then echo 'ERROR: assembleDebug finished but APK was not found'; exit 1; fi\ncp \"$APK\" \"$GITHUB_WORKSPACE/output/MinimalMusic-debug.apk\"\necho 'APK created: output/MinimalMusic-debug.apk'"},{"name":"Upload APK","uses":"actions/upload-artifact@v4","with":{"name":"MinimalMusic-debug-APK","path":"output/MinimalMusic-debug.apk","retention-days":30}}]}}}
+name: MinimalMusic Fresh Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Create Android project
+        shell: bash
+        run: |
+          set -e
+          mkdir -p app/src/main/java/com/minimalmusic/tv
+          mkdir -p app/src/main/res/values
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "MinimalMusic"
+          include(":app")
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.minimalmusic.tv'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.minimalmusic.tv'
+                  minSdk 23
+                  targetSdk 28
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:label="Minimal Music"
+                  android:usesCleartextTraffic="false">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:screenOrientation="landscape"
+                      android:exported="true">
+
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                          <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+                      </intent-filter>
+
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/minimalmusic/tv/MainActivity.java <<'EOF'
+          package com.minimalmusic.tv;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+
+          public class MainActivity extends Activity {
+
+              private final int NAVY = Color.rgb(24, 39, 57);
+              private final int CREAM = Color.rgb(246, 243, 235);
+              private final int ORANGE = Color.rgb(205, 139, 94);
+              private final int GREY = Color.rgb(137, 137, 132);
+
+              private TextView playButton;
+              private boolean playing = false;
+
+              private TextView text(String value, int size, int color) {
+                  TextView v = new TextView(this);
+                  v.setText(value);
+                  v.setTextSize(size);
+                  v.setTextColor(color);
+                  return v;
+              }
+
+              @Override
+              public void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  getWindow().getDecorView().setSystemUiVisibility(
+                      View.SYSTEM_UI_FLAG_FULLSCREEN
+                      | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                      | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                      | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                  );
+                  buildScreen();
+              }
+
+              private void buildScreen() {
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.HORIZONTAL);
+                  root.setBackgroundColor(CREAM);
+
+                  LinearLayout left = new LinearLayout(this);
+                  left.setGravity(Gravity.CENTER);
+                  left.setBackgroundColor(NAVY);
+
+                  TextView cover = text("♪", 100, CREAM);
+                  cover.setGravity(Gravity.CENTER);
+                  cover.setBackgroundColor(Color.rgb(48, 65, 82));
+
+                  left.addView(cover, new LinearLayout.LayoutParams(
+                      300, 300
+                  ));
+
+                  root.addView(left, new LinearLayout.LayoutParams(
+                      0, -1, 0.35f
+                  ));
+
+                  LinearLayout right = new LinearLayout(this);
+                  right.setOrientation(LinearLayout.VERTICAL);
+                  right.setGravity(Gravity.CENTER_VERTICAL);
+                  right.setPadding(65, 35, 65, 35);
+                  right.setBackgroundColor(CREAM);
+
+                  TextView label = text("NOW PLAYING", 15, ORANGE);
+                  label.setLetterSpacing(0.18f);
+
+                  TextView title = text(
+                      "Minimal Music", 42, NAVY
+                  );
+                  title.setTypeface(
+                      Typeface.create("serif", Typeface.NORMAL)
+                  );
+
+                  TextView artist = text(
+                      "等待连接音乐服务", 20, GREY
+                  );
+
+                  TextView album = text(
+                      "专辑信息将在播放服务接入后显示", 16, GREY
+                  );
+
+                  TextView line = text(
+                      "━━━━━━━━━━━━━━━━━━━━", 18, ORANGE
+                  );
+
+                  playButton = text("▶    PLAY", 19, NAVY);
+                  playButton.setPadding(0, 30, 0, 0);
+                  playButton.setFocusable(true);
+                  playButton.setOnClickListener(v -> {
+                      playing = !playing;
+                      playButton.setText(
+                          playing ? "Ⅱ    PAUSE" : "▶    PLAY"
+                      );
+                  });
+
+                  right.addView(label);
+                  addSpace(right, 38);
+                  right.addView(title);
+                  addSpace(right, 14);
+                  right.addView(artist);
+                  addSpace(right, 8);
+                  right.addView(album);
+                  addSpace(right, 38);
+                  right.addView(line);
+                  right.addView(playButton);
+
+                  root.addView(right, new LinearLayout.LayoutParams(
+                      0, -1, 0.65f
+                  ));
+
+                  setContentView(root);
+              }
+
+              private void addSpace(LinearLayout layout, int height) {
+                  View space = new View(this);
+                  layout.addView(space,
+                      new LinearLayout.LayoutParams(1, height));
+              }
+          }
+          EOF
+
+      - name: Install Gradle
+        run: |
+          wget -q https://services.gradle.org/distributions/gradle-8.9-bin.zip
+          unzip -q gradle-8.9-bin.zip
+
+      - name: Build APK
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+          ./gradle-8.9/bin/gradle --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MinimalMusic-Fresh-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
