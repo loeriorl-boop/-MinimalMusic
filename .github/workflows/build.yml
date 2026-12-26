@@ -1,74 +1,32 @@
 {
-  "name": "Test Workflow",
+  "name": "Inspect Android Source",
   "on": {
-    "push": {},
-    "workflow_dispatch": {}
+    "workflow_dispatch": {},
+    "push": {}
+  },
+  "permissions": {
+    "contents": "read"
   },
   "jobs": {
-    "test": {
+    "inspect": {
       "runs-on": "ubuntu-latest",
       "steps": [
         {
-          "name": "Test",
-          "run": "echo GitHub Actions is working"
+          "uses": "actions/checkout@v4"
+        },
+        {
+          "name": "Inspect ZIP",
+          "run": "set -e; mkdir -p source; unzip -q MinimalMusic-Android-source.zip -d source; echo '===== GRADLE FILES ====='; find source -type f \\( -name gradlew -o -name build.gradle -o -name settings.gradle -o -name build.gradle.kts -o -name settings.gradle.kts \\) -print; echo '===== APP CONFIG ====='; grep -R -n -E 'applicationId|namespace|compileSdk|minSdk|targetSdk' source --include='*.gradle' --include='*.gradle.kts' | head -80 || true"
+        },
+        {
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "Android-Source-Inspection",
+            "path": "source/",
+            "retention-days": 1
+          }
         }
       ]
     }
   }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
