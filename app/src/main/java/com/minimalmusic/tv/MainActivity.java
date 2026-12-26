@@ -275,6 +275,7 @@ public class MainActivity extends Activity {
                     results.removeAllViews();
                     if(songs==null || songs.length()==0) { playbackState.setText("没有找到歌曲"); return; }
                     for(int i=0;i<songs.length();i++) {
+                        final int queuePosition=i;
                         JSONObject song=songs.optJSONObject(i); if(song==null) continue;
                         long id=song.optLong("id"); String name=song.optString("name","未知歌曲");
                         JSONArray ar=song.optJSONArray("artists"); String singer="";
@@ -283,7 +284,7 @@ public class MainActivity extends Activity {
                         JSONObject album=song.optJSONObject("album");
                         final String art=album==null?"":album.optString("picUrl","");
                         TextView item=label(name+"  ·  "+singer,15,0xff20334b); item.setPadding(dp(4),dp(10),dp(4),dp(10)); item.setFocusable(true);
-                        item.setOnClickListener(v -> setSearchQueue(songs, i)); results.addView(item,new LinearLayout.LayoutParams(-1,-2));
+                        item.setOnClickListener(v -> setSearchQueue(songs, queuePosition)); results.addView(item,new LinearLayout.LayoutParams(-1,-2));
                     }
                     playbackState.setText("找到 "+songs.length()+" 首歌曲，点击曲目播放");
                 });
