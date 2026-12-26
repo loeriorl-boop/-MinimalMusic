@@ -158,6 +158,7 @@ public class MainActivity extends Activity {
         navScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout nav=new LinearLayout(this); nav.setOrientation(LinearLayout.HORIZONTAL); navScroll.addView(nav);
         String[][] pages={{"每日推荐","/recommend/songs"},{"推荐歌单","/recommend/resource"},{"我的歌单","/user/playlist"},{"我喜欢的","/likelist"},{"听歌排行","/user/record"},{"排行榜","/toplist"},{"私人 FM","/personal_fm"},{"新专辑","/top/album?limit=30"},{"热门歌手","/top/artists?limit=30"}};
+        Button managePlaylists=new Button(this); managePlaylists.setText("歌单管理"); nav.addView(managePlaylists,new LinearLayout.LayoutParams(-2,dp(40))); managePlaylists.setOnClickListener(v -> showPlaylistManager());
         for(String[] page:pages) {
             Button b=new Button(this); b.setText(page[0]); nav.addView(b,new LinearLayout.LayoutParams(-2,dp(40)));
             b.setOnClickListener(v -> loadLibrary(page[0],page[1]));
@@ -401,6 +402,52 @@ public class MainActivity extends Activity {
                 });
             } catch(Exception e) { runOnUiThread(() -> playbackState.setText(label+"加载失败：接口不可用")); }
         });
+    }
+    void showPlaylistManager() {
+        String[] actions={"创建歌单","管理我的歌单（删除）","刷新我的歌单"};
+        new android.app.AlertDialog.Builder(this).setTitle("歌单管理")
+            .setItems(actions,(dialog,which)->{
+                if(which==0) createPlaylistDialog();
+                else loadOwnedPlaylists(which==1);
+            }).setNegativeButton("关闭",null).show();
+    }
+    void createPlaylistDialog() {
+        EditText nameInput=new EditText(this); nameInput.setSingleLine(true); nameInput.setHint("歌单名称");
+        new android.app.AlertDialog.Builder(this).setTitle("创建歌单").setView(nameInput)
+            .setPositiveButton("创建",(d,w)->{
+                String name=nameInput.getText().toString().trim(); if(name.isEmpty())return;
+                io.execute(()->{try{
+                    JSONObject r=get(apiBase+"/playlist/create?name="+URLEncoder.encode(name,"UTF-8")+"&privacy=10");
+                    boolean ok=r.optInt("code",0)==200;
+                    runOnUiThread(()->playbackState.setText(ok?"歌单已创建":"创建失败："+r.optString("message","接口拒绝")));
+                }catch(Exception e){runOnUiThread(()->playbackState.setText("创建歌单失败"));}});
+            }).setNegativeButton("取消",null).show();
+    }
+    void loadOwnedPlaylists(boolean allowDelete) {
+        if(accountUid<=0){playbackState.setText("账号资料尚未读取");return;}
+        playbackState.setText("正在读取我的歌单…");
+        io.execute(()->{try{
+            JSONObject r=get(apiBase+"/user/playlist?uid="+accountUid+"&limit=100");
+            JSONArray list=r.optJSONArray("playlist");
+            runOnUiThread(()->{
+                if(list==null||list.length()==0){playbackState.setText("没有读取到歌单");return;}
+                String[] names=new String[list.length()];
+                for(int i=0;i<list.length();i++){JSONObject p=list.optJSONObject(i);names[i]=p==null?"歌单":p.optString("name","歌单");}
+                new android.app.AlertDialog.Builder(this).setTitle(allowDelete?"选择要删除的歌单":"我的歌单")
+                    .setItems(names,(d,index)->{
+                        JSONObject p=list.optJSONObject(index);if(p==null)return;
+                        long id=p.optLong("id");String n=p.optString("name","歌单");
+                        if(allowDelete){
+                            new android.app.AlertDialog.Builder(this).setTitle("删除歌单？").setMessage(n)
+                                .setPositiveButton("删除",(x,y)->io.execute(()->{try{
+                                    JSONObject result=get(apiBase+"/playlist/delete?id="+id);
+                                    runOnUiThread(()->playbackState.setText(result.optInt("code",0)==200?"已提交删除":"删除失败"));
+                                }catch(Exception e){runOnUiThread(()->playbackState.setText("删除失败"));}}))
+                                .setNegativeButton("取消",null).show();
+                        } else loadPlaylist(id,n);
+                    }).setNegativeButton("关闭",null).show();
+            });
+        }catch(Exception e){runOnUiThread(()->playbackState.setText("读取歌单失败"));}});
     }
     void loadPlaylist(long id,String name) {
         playbackState.setText("正在打开歌单："+name); results.removeAllViews();
