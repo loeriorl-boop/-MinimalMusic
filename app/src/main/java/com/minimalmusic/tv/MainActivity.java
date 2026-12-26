@@ -78,6 +78,8 @@ public class MainActivity extends Activity {
         searchInput.setHint("搜索网易云歌曲"); p=new LinearLayout.LayoutParams(-1,dp(48)); p.topMargin=dp(18); right.addView(searchInput,p);
         Button search=new Button(this); search.setText("搜索歌曲"); p=new LinearLayout.LayoutParams(-2,dp(44)); right.addView(search,p);
         search.setOnClickListener(v -> searchSongs());
+        Button podcasts=new Button(this); podcasts.setText("搜索播客"); p=new LinearLayout.LayoutParams(-2,dp(44)); right.addView(podcasts,p);
+        podcasts.setOnClickListener(v -> searchPodcasts());
         playbackState=label("尚未播放",12,0xff888783); p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(8); right.addView(playbackState,p);
         results=new LinearLayout(this); results.setOrientation(LinearLayout.VERTICAL);
         ScrollView scroll=new ScrollView(this); scroll.addView(results);
@@ -151,6 +153,61 @@ public class MainActivity extends Activity {
             } catch(Exception e) { runOnUiThread(() -> playbackState.setText("搜索失败：检查 API 服务")); }
         });
     }
+    void searchPodcasts() {
+        String base=serverInput.getText().toString().trim().replaceAll("/+$","");
+        String keyword=searchInput.getText().toString().trim();
+        if(!base.startsWith("https://") || keyword.isEmpty()) { playbackState.setText("先填写 API 地址和播客关键词"); return; }
+        apiBase=base; playbackState.setText("正在搜索播客…"); results.removeAllViews();
+        io.execute(() -> {
+            try {
+                JSONObject response=get(base+"/search?keywords="+URLEncoder.encode(keyword,"UTF-8")+"&type=1009&limit=20");
+                JSONObject result=response.optJSONObject("result");
+                JSONArray radios=result==null?new JSONArray():result.optJSONArray("djRadios");
+                runOnUiThread(() -> {
+                    results.removeAllViews();
+                    if(radios==null || radios.length()==0) { playbackState.setText("没有找到播客"); return; }
+                    for(int i=0;i<radios.length();i++) {
+                        JSONObject radio=radios.optJSONObject(i); if(radio==null) continue;
+                        long rid=radio.optLong("id"); String name=radio.optString("name","播客");
+                        String dj=radio.optJSONObject("dj")==null?"":radio.optJSONObject("dj").optString("nickname","");
+                        String pic=radio.optString("picUrl","");
+                        TextView item=label(name+"  ·  "+dj,15,0xff20334b); item.setPadding(dp(4),dp(10),dp(4),dp(10)); item.setFocusable(true);
+                        item.setOnClickListener(v -> loadPodcastPrograms(rid,name,pic));
+                        results.addView(item,new LinearLayout.LayoutParams(-1,-2));
+                    }
+                    playbackState.setText("找到 "+radios.length()+" 个播客，点击查看节目");
+                });
+            } catch(Exception e) { runOnUiThread(() -> playbackState.setText("播客搜索失败：检查 API 服务")); }
+        });
+    }
+    void loadPodcastPrograms(long rid,String radioName,String art) {
+        playbackState.setText("正在读取播客节目…"); results.removeAllViews();
+        io.execute(() -> {
+            try {
+                JSONObject response=get(apiBase+"/dj/program?rid="+rid+"&limit=30");
+                JSONArray programs=response.optJSONArray("programs");
+                runOnUiThread(() -> {
+                    results.removeAllViews();
+                    if(programs==null || programs.length()==0) { playbackState.setText("该播客暂时没有可用节目"); return; }
+                    for(int i=0;i<programs.length();i++) {
+                        JSONObject program=programs.optJSONObject(i); if(program==null) continue;
+                        JSONObject main=program.optJSONObject("mainSong");
+                        long songId=main==null?0:main.optLong("id");
+                        String name=program.optString("name","播客节目");
+                        long duration=program.optLong("duration");
+                        TextView item=label(name+"  ·  "+(duration>0?(duration/60000)+" 分钟":"节目"),14,0xff20334b);
+                        item.setPadding(dp(4),dp(9),dp(4),dp(9)); item.setFocusable(true);
+                        item.setOnClickListener(v -> {
+                            if(songId>0) playSong(songId,name,radioName,art);
+                            else playbackState.setText("此节目没有可用的标准音频资源");
+                        });
+                        results.addView(item,new LinearLayout.LayoutParams(-1,-2));
+                    }
+                    playbackState.setText("播客："+radioName+" · 选择节目播放");
+                });
+            } catch(Exception e) { runOnUiThread(() -> playbackState.setText("读取播客节目失败")); }
+        });
+    }
     void playSong(long id,String name,String singer,String artUrl) {
         if(id<=0) return; playbackState.setText("正在获取播放地址…");
         io.execute(() -> {
@@ -208,6 +265,17 @@ public class MainActivity extends Activity {
         if(savedCookie.length()>0) c.setRequestProperty("Cookie",savedCookie);
         try(InputStream in=c.getInputStream(); ByteArrayOutputStream out=new ByteArrayOutputStream()) {
             byte[] buf=new byte[4096]; int n; while((n=in.read(buf))!=-1) out.write(buf,0,n);
+            String cookie="";
+            java.util.List<String> setCookies=c.getHeaderFields().get("Set-Cookie");
+            if(setCookies!=null) {
+                StringBuilder saved=new StringBuilder();
+                for(String part:setCookies) {
+                    String pair=part.split(";",2)[0].trim();
+                    if(pair.contains("=")) { if(saved.length()>0)saved.append("; "); saved.append(pair); }
+                }
+                cookie=saved.toString();
+                if(cookie.length()>0) getSharedPreferences("netease_session",MODE_PRIVATE).edit().putString("cookie",cookie).putLong("saved_at",System.currentTimeMillis()).apply();
+            }
             return new JSONObject(new String(out.toByteArray(),"UTF-8"));
         } finally { c.disconnect(); }
     }
