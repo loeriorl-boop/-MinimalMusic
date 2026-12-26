@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
     private LinearLayout root, right;
     private FrameLayout left, coverFrame;
     private ImageView cover, qr;
-    private TextView status, title, artist;
+    private TextView status, title, artist, albumInfo;
     private EditText serverInput, searchInput;
     private TextView loginHeading;
     private Button startLoginButton;
@@ -78,25 +78,25 @@ public class MainActivity extends Activity {
     void build() {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setBackgroundColor(0xfff5f0e7);
+        root.setBackgroundColor(0xfffbfaf7);
         setContentView(root);
 
         left = new FrameLayout(this);
         left.setBackgroundColor(panelColor);
-        root.addView(left,new LinearLayout.LayoutParams(0,-1,35));
+        root.addView(left,new LinearLayout.LayoutParams(0,-1,36));
         coverFrame = new FrameLayout(this);
-        coverFrame.setBackground(bg(0xffc58b70,18));
+        coverFrame.setBackground(bg(0xfffbfaf7,14));
         left.addView(coverFrame,new FrameLayout.LayoutParams(dp(240),dp(240),Gravity.CENTER));
         cover = new ImageView(this);
-        cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
         cover.setImageBitmap(sampleCover());
         coverFrame.addView(cover,new FrameLayout.LayoutParams(-1,-1));
         extractColor(sampleCover());
 
         right = new LinearLayout(this);
         right.setOrientation(LinearLayout.VERTICAL);
-        right.setPadding(dp(30),dp(18),dp(26),dp(16));
-        right.setBackgroundColor(0xfff5f0e7);
+        right.setPadding(dp(34),dp(22),dp(30),dp(18));
+        right.setBackgroundColor(0xfffbfaf7);
         root.addView(right,new LinearLayout.LayoutParams(0,-1,65));
 
         TextView now=label("NOW PLAYING",11,0xffc78354);
@@ -108,6 +108,8 @@ public class MainActivity extends Activity {
         p.topMargin=dp(12); right.addView(title,p);
         artist=label("MinimalMusic",14,0xff888783);
         p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(5); right.addView(artist,p);
+        albumInfo=label("",12,0xffaaa7a0);
+        p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(4); right.addView(albumInfo,p);
 
         playbackState=label("尚未播放",12,0xff888783);
         p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(10); right.addView(playbackState,p);
@@ -250,16 +252,16 @@ public class MainActivity extends Activity {
         playbackState.setText("已连接网易云音乐 · 搜索歌曲开始播放");
     }
     Bitmap sampleCover() {
-        Bitmap b=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888); Canvas c=new Canvas(b);
-        Paint p=new Paint(3); p.setShader(new LinearGradient(0,0,400,400,new int[]{0xffd5a27e,0xff805f67,0xff283e54},null,Shader.TileMode.CLAMP)); c.drawRect(0,0,400,400,p);
-        p.setShader(null); p.setColor(0x55ffffff); c.drawCircle(200,200,105,p); return b;
+        Bitmap b=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888);
+        b.eraseColor(0xffd8d5cf);
+        return b;
     }
     void extractColor(Bitmap b) {
         long r=0,g=0,bl=0,n=0;
         for(int y=0;y<b.getHeight();y+=8) for(int x=0;x<b.getWidth();x+=8) { int c=b.getPixel(x,y); r+=Color.red(c);g+=Color.green(c);bl+=Color.blue(c);n++; }
         if(n==0)return;
         int target=Color.rgb((int)(r/n),(int)(g/n),(int)(bl/n));
-        ValueAnimatorCompat.animate(this,left,panelColor,target);
+        left.setBackgroundColor(target);
         panelColor=target;
     }
     void startLogin() {
@@ -765,7 +767,7 @@ public class MainActivity extends Activity {
                         if(player==null) player=new ExoPlayer.Builder(this).build();
                         player.setMediaItem(MediaItem.fromUri(url)); player.prepare(); player.play();
                         playbackProgress.setProgress(0);
-                        title.setText(name); artist.setText(singer); playbackState.setText("正在播放 · "+name);
+                        title.setText(name); artist.setText(singer); albumInfo.setText(""); playbackState.setText("正在播放 · "+name);
                         if(artUrl!=null && artUrl.startsWith("http")) loadArtwork(artUrl);
                     } catch(Exception e) { playbackState.setText("播放器初始化失败"); }
                 });
