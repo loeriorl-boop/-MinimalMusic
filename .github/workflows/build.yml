@@ -1,46 +1,52 @@
-name: Inspect Old Working APK
+name: Inspect Android Source
 
-on: push
+on:
+workflow_dispatch:
+push:
+paths:
+- ‘MinimalMusic-Android-source.zip’
+- ‘.github/workflows/build.yml’
 
 permissions:
-  contents: read
-  actions: read
+contents: read
 
 jobs:
-  inspect:
-    runs-on: ubuntu-latest
+inspect:
+runs-on: ubuntu-latest
 
-    steps:
-      - name: Download old APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          mkdir -p old-apk
-
-          gh run download 52002742692 \
-            --repo "$GH_REPO" \
-            --name MinimalMusic-test-apk \
-            --dir old-apk
-
-      - name: Inspect APK information
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y aapt apksigner
-
-          APK=$(find old-apk -name "*.apk" | head -1)
-
-          echo "===== APPLICATION INFORMATION ====="
-          aapt dump badging "$APK" | head -15
-
-          echo "===== SIGNATURE INFORMATION ====="
-          apksigner verify --print-certs "$APK"
-
-          echo "===== INSPECTION COMPLETE ====="
-
-      - name: Save inspection report
-        uses: actions/upload-artifact@v4
-        with:
-          name: Old-APK-Inspection
-          path: old-apk/*.apk
-          retention-days: 90
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
+  - name: Inspect source ZIP
+    run: |
+      set -e
+      ZIP="MinimalMusic-Android-source.zip"
+      if [ ! -f "$ZIP" ]; then
+        echo "ERROR: Source ZIP not found"
+        exit 1
+      fi
+      echo "===== ZIP CONTENTS ====="
+      unzip -l "$ZIP" | head -80
+      mkdir -p source
+      unzip -q "$ZIP" -d source
+      echo "===== GRADLE FILES ====="
+      find source -type f \( \
+        -name "gradlew" -o \
+        -name "settings.gradle" -o \
+        -name "settings.gradle.kts" -o \
+        -name "build.gradle" -o \
+        -name "build.gradle.kts" \
+      \) -print
+      echo "===== APPLICATION CONFIGURATION ====="
+      grep -R -n -E \
+        'applicationId|namespace|compileSdk|minSdk|targetSdk' \
+        source --include="*.gradle" \
+        --include="*.gradle.kts" \
+        | head -80 || true
+      echo "===== SOURCE INSPECTION COMPLETE ====="
+  - name: Save inspection report
+    uses: actions/upload-artifact@v4
+    with:
+      name: Android-Source-Inspection
+      path: source/
+      retention-days: 1
