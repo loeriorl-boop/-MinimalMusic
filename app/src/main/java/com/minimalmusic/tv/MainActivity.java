@@ -266,7 +266,7 @@ public class MainActivity extends Activity {
                         JSONObject album=song.optJSONObject("album");
                         final String art=album==null?"":album.optString("picUrl","");
                         TextView item=label(name+"  ·  "+singer,15,0xff20334b); item.setPadding(dp(4),dp(10),dp(4),dp(10)); item.setFocusable(true);
-                        item.setOnClickListener(v -> enqueueAndPlay(songId,songName,songArtist,art)); results.addView(item,new LinearLayout.LayoutParams(-1,-2));
+                        item.setOnClickListener(v -> setSearchQueue(songs, i)); results.addView(item,new LinearLayout.LayoutParams(-1,-2));
                     }
                     playbackState.setText("找到 "+songs.length()+" 首歌曲，点击曲目播放");
                 });
@@ -405,6 +405,24 @@ public class MainActivity extends Activity {
                 });
             } catch(Exception e){runOnUiThread(() -> playbackState.setText("歌单读取失败"));}
         });
+    }
+    void setSearchQueue(JSONArray songs,int selectedIndex) {
+        queueIds.clear(); queueNames.clear(); queueArtists.clear(); queueArts.clear();
+        if(songs!=null) for(int i=0;i<songs.length();i++) {
+            JSONObject song=songs.optJSONObject(i); if(song==null) continue;
+            long id=song.optLong("id"); if(id<=0) continue;
+            String name=song.optString("name","未知歌曲");
+            JSONArray ar=song.optJSONArray("artists"); String singer="";
+            if(ar!=null) for(int j=0;j<ar.length();j++) {
+                JSONObject a=ar.optJSONObject(j); if(a!=null) { if(!singer.isEmpty()) singer+=" / "; singer+=a.optString("name",""); }
+            }
+            JSONObject album=song.optJSONObject("album");
+            String art=album==null?"":album.optString("picUrl","");
+            queueIds.add(id); queueNames.add(name); queueArtists.add(singer); queueArts.add(art);
+        }
+        queueIndex=Math.max(0,Math.min(selectedIndex,queueIds.size()-1));
+        if(queueIds.isEmpty()) { playbackState.setText("没有可播放的歌曲"); return; }
+        playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));
     }
     void enqueueAndPlay(long id,String name,String singer,String art){queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIds.add(id);queueNames.add(name);queueArtists.add(singer);queueArts.add(art);queueIndex=0;playSong(id,name,singer,art);}
     void playQueueStep(int delta){if(queueIds.isEmpty()){playbackState.setText("播放队列为空");return;}queueIndex=(queueIndex+delta+queueIds.size())%queueIds.size();playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));}
