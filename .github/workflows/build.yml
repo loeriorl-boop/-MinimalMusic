@@ -29,12 +29,18 @@ jobs:
           test -f source/MinimalMusic/app/build.gradle
           test -f source/MinimalMusic/settings.gradle
 
-      - name: Inspect Android permissions
+      - name: Print complete Java source
         run: |
-          echo "===== ANDROID MANIFEST ====="
+          echo "========== MAIN ACTIVITY BEGIN =========="
+          cat source/MinimalMusic/app/src/main/java/com/example/minimalmusic/MainActivity.java
+          echo "========== MAIN ACTIVITY END =========="
+
+          echo "========== NOTIFICATION LISTENER BEGIN =========="
+          cat source/MinimalMusic/app/src/main/java/com/example/minimalmusic/MediaNotificationListener.java
+          echo "========== NOTIFICATION LISTENER END =========="
+
+          echo "========== ANDROID MANIFEST =========="
           cat source/MinimalMusic/app/src/main/AndroidManifest.xml
-          echo "===== MAIN ACTIVITY PERMISSION CODE ====="
-          grep -nEi "READ_EXTERNAL_STORAGE|READ_MEDIA|requestPermissions|checkSelfPermission|媒体权限|权限" source/MinimalMusic/app/src/main/java/com/example/minimalmusic/MainActivity.java || true
 
       - name: Change package name for test version
         run: |
