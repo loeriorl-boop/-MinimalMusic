@@ -33,6 +33,12 @@ public class MainActivity extends Activity {
     private ExoPlayer player;
     private String apiBase = "https://minimalmusic-netease-api.onrender.com";
     private long accountUid = 0;
+    private final java.util.ArrayList<Long> queueIds = new java.util.ArrayList<>();
+    private final java.util.ArrayList<String> queueNames = new java.util.ArrayList<>();
+    private final java.util.ArrayList<String> queueArtists = new java.util.ArrayList<>();
+    private final java.util.ArrayList<String> queueArts = new java.util.ArrayList<>();
+    private int queueIndex = -1;
+    private int repeatMode = Player.REPEAT_MODE_OFF;
     private TextView playbackState;
     private ProgressBar playbackProgress;
     private final Handler progressHandler = new Handler(Looper.getMainLooper());
@@ -260,7 +266,7 @@ public class MainActivity extends Activity {
                         JSONObject album=song.optJSONObject("album");
                         final String art=album==null?"":album.optString("picUrl","");
                         TextView item=label(name+"  ·  "+singer,15,0xff20334b); item.setPadding(dp(4),dp(10),dp(4),dp(10)); item.setFocusable(true);
-                        item.setOnClickListener(v -> playSong(songId,songName,songArtist,art)); results.addView(item,new LinearLayout.LayoutParams(-1,-2));
+                        item.setOnClickListener(v -> enqueueAndPlay(songId,songName,songArtist,art)); results.addView(item,new LinearLayout.LayoutParams(-1,-2));
                     }
                     playbackState.setText("找到 "+songs.length()+" 首歌曲，点击曲目播放");
                 });
@@ -400,6 +406,12 @@ public class MainActivity extends Activity {
             } catch(Exception e){runOnUiThread(() -> playbackState.setText("歌单读取失败"));}
         });
     }
+    void enqueueAndPlay(long id,String name,String singer,String art){queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIds.add(id);queueNames.add(name);queueArtists.add(singer);queueArts.add(art);queueIndex=0;playSong(id,name,singer,art);}
+    void playQueueStep(int delta){if(queueIds.isEmpty()){playbackState.setText("播放队列为空");return;}queueIndex=(queueIndex+delta+queueIds.size())%queueIds.size();playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));}
+    void cycleRepeat(){repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ALL:repeatMode==Player.REPEAT_MODE_ALL?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF;if(player!=null)player.setRepeatMode(repeatMode);playbackState.setText(repeatMode==Player.REPEAT_MODE_OFF?"循环：关闭":repeatMode==Player.REPEAT_MODE_ALL?"循环：列表":"循环：单曲");}
+    void showQueue(){if(queueNames.isEmpty()){playbackState.setText("播放队列为空");return;}new android.app.AlertDialog.Builder(this).setTitle("播放队列").setItems(queueNames.toArray(new String[0]),(d,w)->{queueIndex=w;playSong(queueIds.get(w),queueNames.get(w),queueArtists.get(w),queueArts.get(w));}).setNegativeButton("关闭",null).show();}
+    void showCurrentLyrics(){long id=queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;if(id<=0){playbackState.setText("请先播放一首歌曲");return;}playbackState.setText("正在获取歌词…");io.execute(()->{try{JSONObject r=get(apiBase+"/lyric?id="+id);JSONObject l=r.optJSONObject("lrc");String text=l==null?"暂时没有可用歌词":l.optString("lyric","暂时没有可用歌词");final String lyric=text;runOnUiThread(()->new android.app.AlertDialog.Builder(this).setTitle(title.getText().toString()+" · 歌词").setMessage(lyric).setPositiveButton("关闭",null).show());}catch(Exception e){runOnUiThread(()->playbackState.setText("歌词暂不可用"));}});}
+    void toggleLikeCurrent(){long id=queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;if(id<=0){playbackState.setText("请先播放一首歌曲");return;}io.execute(()->{try{JSONObject r=get(apiBase+"/like?id="+id);String msg=r.optInt("code",0)==200?"已提交喜欢操作":"喜欢操作未成功";runOnUiThread(()->playbackState.setText(msg));}catch(Exception e){runOnUiThread(()->playbackState.setText("喜欢操作失败"));}});}
     void playSong(long id,String name,String singer,String artUrl) {
         if(id<=0) return; playbackState.setText("正在获取播放地址…");
         io.execute(() -> {
