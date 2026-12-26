@@ -1,7 +1,7 @@
 name: Build Minimal Music Test APK
 
-‘on’:
-workflow_dispatch:
+on:
+workflow_dispatch: {}
 push:
 branches:
 - main
@@ -20,11 +20,11 @@ steps:
     uses: actions/setup-java@v4
     with:
       distribution: temurin
-      java-version: '17'
+      java-version: "17"
   - name: Set up Gradle
     uses: gradle/actions/setup-gradle@v4
     with:
-      gradle-version: '8.7'
+      gradle-version: "8.7"
   - name: Extract Android source ZIP
     run: |
       unzip -q MinimalMusic-Android-source.zip -d source
