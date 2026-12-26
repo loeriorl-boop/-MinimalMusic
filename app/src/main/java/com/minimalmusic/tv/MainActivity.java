@@ -73,6 +73,11 @@ public class MainActivity extends Activity {
         status=label("填写 API 地址后生成真实二维码",13,0xffc78354); p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(8); right.addView(status,p);
         Button start=new Button(this); start.setText("获取登录二维码"); p=new LinearLayout.LayoutParams(-2,dp(48)); p.topMargin=dp(8); right.addView(start,p);
         start.setOnClickListener(v -> startLogin());
+        Button logout=new Button(this); logout.setText("退出网易云登录"); p=new LinearLayout.LayoutParams(-2,dp(40)); right.addView(logout,p);
+        logout.setOnClickListener(v -> {
+            getSharedPreferences("netease_session",MODE_PRIVATE).edit().remove("cookie").remove("saved_at").apply();
+            status.setText("已清除本机登录会话");
+        });
 
         searchInput=new EditText(this); searchInput.setSingleLine(true); searchInput.setTextSize(15);
         searchInput.setHint("搜索网易云歌曲"); p=new LinearLayout.LayoutParams(-1,dp(48)); p.topMargin=dp(18); right.addView(searchInput,p);
@@ -249,8 +254,14 @@ public class MainActivity extends Activity {
                 if(cookie.length()>0) {
                     getSharedPreferences("netease_session",MODE_PRIVATE)
                         .edit().putString("cookie",cookie).putLong("saved_at",System.currentTimeMillis()).apply();
-                } else {
-                    msg="扫码成功，但服务端没有返回会话数据";
+                }
+                try {
+                    JSONObject account=get(base+"/user/account");
+                    JSONObject profile=account.optJSONObject("profile");
+                    String nickname=profile==null?"网易云账号":profile.optString("nickname","网易云账号");
+                    msg="登录成功："+nickname+"（会话已保存）";
+                } catch(Exception accountError) {
+                    msg="扫码成功；账号信息暂时无法读取";
                 }
             }
             final String displayMsg=msg;
