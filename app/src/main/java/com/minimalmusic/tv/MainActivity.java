@@ -187,6 +187,7 @@ public class MainActivity extends Activity {
         Button lyrics=new Button(this); lyrics.setText("歌词");
         transport.addView(lyrics,new LinearLayout.LayoutParams(0,-1,1));
         lyrics.setOnClickListener(v -> showCurrentLyrics());
+        Button like=new Button(this); like.setText("喜欢"); transport.addView(like,new LinearLayout.LayoutParams(0,-1,1)); like.setOnClickListener(v -> toggleLikeCurrent());
         Button comments=new Button(this); comments.setText("评论");
         transport.addView(comments,new LinearLayout.LayoutParams(0,-1,1));
         comments.setOnClickListener(v -> showCurrentComments());
@@ -320,6 +321,18 @@ public class MainActivity extends Activity {
                         String pic=radio.optString("picUrl","");
                         TextView item=label(name+"  ·  "+dj,15,0xff20334b); item.setPadding(dp(4),dp(10),dp(4),dp(10)); item.setFocusable(true);
                         item.setOnClickListener(v -> loadPodcastPrograms(rid,name,pic));
+                        item.setOnLongClickListener(v -> {
+                            new android.app.AlertDialog.Builder(this).setTitle(name)
+                                .setItems(new String[]{"订阅播客","取消订阅"},(dialog,choice)->{
+                                    int t=choice==0?1:0;
+                                    io.execute(()->{try{
+                                        JSONObject result=get(apiBase+"/dj/sub?rid="+rid+"&t="+t);
+                                        boolean ok=result.optInt("code",0)==200;
+                                        runOnUiThread(()->playbackState.setText(ok?(t==1?"已提交订阅":"已取消订阅"):"订阅操作失败"));
+                                    }catch(Exception e){runOnUiThread(()->playbackState.setText("播客订阅接口暂不可用"));}});
+                                }).setNegativeButton("关闭",null).show();
+                            return true;
+                        });
                         results.addView(item,new LinearLayout.LayoutParams(-1,-2));
                     }
                     playbackState.setText("找到 "+radios.length()+" 个播客，点击查看节目");
@@ -570,7 +583,29 @@ public class MainActivity extends Activity {
             } catch(Exception e){runOnUiThread(()->playbackState.setText("评论暂不可用"));}
         });
     }
-    void toggleLikeCurrent(){long id=queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;if(id<=0){playbackState.setText("请先播放一首歌曲");return;}io.execute(()->{try{JSONObject r=get(apiBase+"/like?id="+id);String msg=r.optInt("code",0)==200?"已提交喜欢操作":"喜欢操作未成功";runOnUiThread(()->playbackState.setText(msg));}catch(Exception e){runOnUiThread(()->playbackState.setText("喜欢操作失败"));}});}
+    void toggleLikeCurrent(){
+        long id=queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;
+        if(id<=0||accountUid<=0){playbackState.setText("请先登录并播放歌曲");return;}
+        playbackState.setText("正在同步喜欢状态…");
+        io.execute(()->{
+            try{
+                JSONObject liked=get(apiBase+"/likelist?uid="+accountUid);
+                JSONArray songs=liked.optJSONArray("ids");
+                if(songs==null)songs=liked.optJSONArray("songs");
+                boolean already=false;
+                if(songs!=null)for(int i=0;i<songs.length();i++){
+                    Object v=songs.opt(i);
+                    if(v instanceof Number && ((Number)v).longValue()==id){already=true;break;}
+                    if(v instanceof JSONObject && ((JSONObject)v).optLong("id")==id){already=true;break;}
+                }
+                boolean target=!already;
+                JSONObject result=get(apiBase+"/like?id="+id+"&like="+target);
+                boolean ok=result.optInt("code",0)==200;
+                final String message=ok?(target?"已加入我喜欢":"已取消喜欢"):"收藏同步失败："+result.optString("message","接口未确认");
+                runOnUiThread(()->playbackState.setText(message));
+            }catch(Exception e){runOnUiThread(()->playbackState.setText("收藏同步失败：请检查登录状态"));}
+        });
+    }
     void playSong(long id,String name,String singer,String artUrl) {
         if(id<=0) return; playbackState.setText("正在获取播放地址…");
         io.execute(() -> {
