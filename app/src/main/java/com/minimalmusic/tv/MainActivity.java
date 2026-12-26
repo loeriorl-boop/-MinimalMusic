@@ -228,9 +228,9 @@ public class MainActivity extends Activity {
         });
     }
     void searchSongs() {
-        String base=serverInput.getText().toString().trim().replaceAll("/+$","");
+        String base=apiBase;
         String keyword=searchInput.getText().toString().trim();
-        if(!base.startsWith("https://") || keyword.isEmpty()) { playbackState.setText("先填写 API 地址和歌曲名称"); return; }
+        if(!base.startsWith("https://") || keyword.isEmpty()) { playbackState.setText("请输入歌曲名称"); return; }
         apiBase=base; playbackState.setText("正在搜索…"); results.removeAllViews();
         io.execute(() -> {
             try {
@@ -257,9 +257,9 @@ public class MainActivity extends Activity {
         });
     }
     void searchPodcasts() {
-        String base=serverInput.getText().toString().trim().replaceAll("/+$","");
+        String base=apiBase;
         String keyword=searchInput.getText().toString().trim();
-        if(!base.startsWith("https://") || keyword.isEmpty()) { playbackState.setText("先填写 API 地址和播客关键词"); return; }
+        if(!base.startsWith("https://") || keyword.isEmpty()) { playbackState.setText("请输入播客关键词"); return; }
         apiBase=base; playbackState.setText("正在搜索播客…"); results.removeAllViews();
         io.execute(() -> {
             try {
