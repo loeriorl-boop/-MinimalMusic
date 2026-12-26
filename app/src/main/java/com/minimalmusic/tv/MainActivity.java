@@ -181,6 +181,9 @@ public class MainActivity extends Activity {
         Button lyrics=new Button(this); lyrics.setText("歌词");
         transport.addView(lyrics,new LinearLayout.LayoutParams(0,-1,1));
         lyrics.setOnClickListener(v -> showCurrentLyrics());
+        Button comments=new Button(this); comments.setText("评论");
+        transport.addView(comments,new LinearLayout.LayoutParams(0,-1,1));
+        comments.setOnClickListener(v -> showCurrentComments());
         Button queue=new Button(this); queue.setText("队列");
         transport.addView(queue,new LinearLayout.LayoutParams(0,-1,1));
         queue.setOnClickListener(v -> showQueue());
@@ -447,6 +450,30 @@ public class MainActivity extends Activity {
     void cycleRepeat(){repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ALL:repeatMode==Player.REPEAT_MODE_ALL?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF;if(player!=null)player.setRepeatMode(repeatMode);playbackState.setText(repeatMode==Player.REPEAT_MODE_OFF?"循环：关闭":repeatMode==Player.REPEAT_MODE_ALL?"循环：列表":"循环：单曲");}
     void showQueue(){if(queueNames.isEmpty()){playbackState.setText("播放队列为空");return;}new android.app.AlertDialog.Builder(this).setTitle("播放队列").setItems(queueNames.toArray(new String[0]),(d,w)->{queueIndex=w;playSong(queueIds.get(w),queueNames.get(w),queueArtists.get(w),queueArts.get(w));}).setNegativeButton("关闭",null).show();}
     void showCurrentLyrics(){long id=queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;if(id<=0){playbackState.setText("请先播放一首歌曲");return;}playbackState.setText("正在获取歌词…");io.execute(()->{try{JSONObject r=get(apiBase+"/lyric?id="+id);JSONObject l=r.optJSONObject("lrc");String text=l==null?"暂时没有可用歌词":l.optString("lyric","暂时没有可用歌词");final String lyric=text;runOnUiThread(()->new android.app.AlertDialog.Builder(this).setTitle(title.getText().toString()+" · 歌词").setMessage(lyric).setPositiveButton("关闭",null).show());}catch(Exception e){runOnUiThread(()->playbackState.setText("歌词暂不可用"));}});}
+    void showCurrentComments() {
+        long id=queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;
+        if(id<=0){playbackState.setText("请先播放一首歌曲");return;}
+        playbackState.setText("正在加载评论…");
+        io.execute(()->{
+            try {
+                JSONObject response=get(apiBase+"/comment/music?id="+id+"&limit=30");
+                JSONArray comments=response.optJSONArray("hotComments");
+                if(comments==null || comments.length()==0) comments=response.optJSONArray("comments");
+                final JSONArray list=comments;
+                runOnUiThread(()->{
+                    if(list==null || list.length()==0){playbackState.setText("暂无评论或评论接口不可用");return;}
+                    StringBuilder body=new StringBuilder();
+                    for(int i=0;i<list.length();i++){
+                        JSONObject c=list.optJSONObject(i); if(c==null)continue;
+                        JSONObject user=c.optJSONObject("user");
+                        String nickname=user==null?"用户":user.optString("nickname","用户");
+                        body.append(nickname).append("\n").append(c.optString("content","")).append("\n\n");
+                    }
+                    new android.app.AlertDialog.Builder(this).setTitle("歌曲评论").setMessage(body.toString()).setPositiveButton("关闭",null).show();
+                });
+            } catch(Exception e){runOnUiThread(()->playbackState.setText("评论暂不可用"));}
+        });
+    }
     void toggleLikeCurrent(){long id=queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;if(id<=0){playbackState.setText("请先播放一首歌曲");return;}io.execute(()->{try{JSONObject r=get(apiBase+"/like?id="+id);String msg=r.optInt("code",0)==200?"已提交喜欢操作":"喜欢操作未成功";runOnUiThread(()->playbackState.setText(msg));}catch(Exception e){runOnUiThread(()->playbackState.setText("喜欢操作失败"));}});}
     void playSong(long id,String name,String singer,String artUrl) {
         if(id<=0) return; playbackState.setText("正在获取播放地址…");
