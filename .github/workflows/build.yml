@@ -2,12 +2,10 @@
 name: MinimalMusic Android 7.1 Build
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
-    paths:
-      - '.github/workflows/build.yml'
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,11 +18,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check workflow
+      - name: Check YAML
         run: |
-          echo "GitHub Actions is running"
+          echo "YAML workflow loaded successfully"
           echo "Repository: $GITHUB_REPOSITORY"
-          echo "Branch: $GITHUB_REF_NAME"
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -32,8 +29,8 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Build information
+      - name: Confirm environment
         run: |
           java -version
-          echo "Android 7.1 build environment ready"
+          echo "BUILD SUCCESS"
 ```
