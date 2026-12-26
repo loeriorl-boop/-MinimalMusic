@@ -1,11 +1,7 @@
 name: Inspect Android Source
 
-on:
+“on”:
 workflow_dispatch:
-push:
-paths:
-- “MinimalMusic-Android-source.zip”
-- “.github/workflows/build.yml”
 
 permissions:
 contents: read
@@ -13,10 +9,10 @@ contents: read
 jobs:
 inspect:
 runs-on: ubuntu-latest
-
 steps:
-  - name: Checkout repository
-    uses: actions/checkout@v4
+- name: Checkout repository
+uses: actions/checkout@v4
+
   - name: Inspect source ZIP
     shell: bash
     run: |
@@ -41,12 +37,10 @@ steps:
       echo "===== APPLICATION CONFIGURATION ====="
       grep -R -n -E \
         'applicationId|namespace|compileSdk|minSdk|targetSdk' \
-        source \
-        --include="*.gradle" \
+        source --include="*.gradle" \
         --include="*.gradle.kts" \
         | head -80 || true
-      echo "===== SOURCE INSPECTION COMPLETE ====="
-  - name: Save inspection report
+  - name: Upload source inspection
     uses: actions/upload-artifact@v4
     with:
       name: Android-Source-Inspection
