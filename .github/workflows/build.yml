@@ -1,36 +1,10 @@
-name: Inspect Android Source
+name: Test Workflow
 
-“on”:
-workflow_dispatch:
-
-permissions:
-contents: read
+on: [workflow_dispatch]
 
 jobs:
-inspect:
+test:
 runs-on: ubuntu-latest
 steps:
-- uses: actions/checkout@v4
-
-  - name: Check ZIP
-    run: |
-      echo "Checking source ZIP"
-      ls -lh MinimalMusic-Android-source.zip
-      echo "ZIP CONTENTS"
-      unzip -l MinimalMusic-Android-source.zip | head -60
-  - name: Extract ZIP
-    run: |
-      mkdir -p source
-      unzip -q MinimalMusic-Android-source.zip -d source
-  - name: Find Gradle files
-    run: |
-      find source -type f -name "gradlew" -print
-      find source -type f -name "build.gradle" -print
-      find source -type f -name "settings.gradle" -print
-      find source -type f -name "build.gradle.kts" -print
-      find source -type f -name "settings.gradle.kts" -print
-  - uses: actions/upload-artifact@v4
-    with:
-      name: Android-Source-Inspection
-      path: source/
-      retention-days: 1
+- name: Test
+run: echo “GitHub Actions is working”
