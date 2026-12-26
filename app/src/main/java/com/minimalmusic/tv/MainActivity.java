@@ -117,6 +117,8 @@ public class MainActivity extends Activity {
         toggle.setOnClickListener(v -> { if(player!=null) { if(player.isPlaying()) player.pause(); else player.play(); } });
         apiBase=serverInput.getText().toString().trim();
         serverInput.setText(getSharedPreferences("netease_session",MODE_PRIVATE).getString("api_base","https://minimalmusic-netease-api.onrender.com"));
+        // Automatically request a real login QR as soon as the screen is ready.
+        qr.postDelayed(() -> startLogin(), 500);
     }
     Bitmap sampleCover() {
         Bitmap b=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888); Canvas c=new Canvas(b);
