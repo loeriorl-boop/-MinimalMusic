@@ -27,6 +27,8 @@ public class MainActivity extends Activity {
     private ImageView cover, qr;
     private TextView status, title, artist;
     private EditText serverInput, searchInput;
+    private TextView loginHeading;
+    private Button startLoginButton;
     private LinearLayout results;
     private ExoPlayer player;
     private String apiBase = "https://minimalmusic-netease-api.onrender.com";
@@ -78,14 +80,14 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(18); right.addView(title,p);
         artist=label("网易云音乐",15,0xff888783); p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(8); right.addView(artist,p);
 
-        TextView login=label("扫码登录",18,0xff20334b); p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(28); right.addView(login,p);
+        loginHeading=label("扫码登录",18,0xff20334b); p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(28); right.addView(loginHeading,p);
         serverInput=new EditText(this); serverInput.setSingleLine(true); serverInput.setTextSize(13); serverInput.setHint("输入已部署的网易云 API 地址，例如 https://你的域名");
         right.addView(serverInput,new LinearLayout.LayoutParams(-1,dp(48)));
         qr=new ImageView(this); qr.setScaleType(ImageView.ScaleType.FIT_CENTER); qr.setBackground(bg(0xffffffff,12));
         p=new LinearLayout.LayoutParams(dp(150),dp(150)); p.topMargin=dp(8); right.addView(qr,p);
         status=label("填写 API 地址后生成真实二维码",13,0xffc78354); p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(8); right.addView(status,p);
-        Button start=new Button(this); start.setText("获取登录二维码"); p=new LinearLayout.LayoutParams(-2,dp(48)); p.topMargin=dp(8); right.addView(start,p);
-        start.setOnClickListener(v -> startLogin());
+        startLoginButton=new Button(this); startLoginButton.setText("获取登录二维码"); p=new LinearLayout.LayoutParams(-2,dp(48)); p.topMargin=dp(8); right.addView(startLoginButton,p);
+        startLoginButton.setOnClickListener(v -> startLogin());
         Button logout=new Button(this); logout.setText("退出网易云登录"); p=new LinearLayout.LayoutParams(-2,dp(40)); right.addView(logout,p);
         logout.setOnClickListener(v -> {
             getSharedPreferences("netease_session",MODE_PRIVATE).edit().remove("cookie").remove("saved_at").apply();
@@ -118,7 +120,29 @@ public class MainActivity extends Activity {
         apiBase=serverInput.getText().toString().trim();
         serverInput.setText(getSharedPreferences("netease_session",MODE_PRIVATE).getString("api_base","https://minimalmusic-netease-api.onrender.com"));
         // Automatically request a real login QR as soon as the screen is ready.
-        qr.postDelayed(() -> startLogin(), 500);
+        qr.postDelayed(() -> restoreSessionOrLogin(), 500);
+    }
+    void restoreSessionOrLogin() {
+        String cookie=getSharedPreferences("netease_session",MODE_PRIVATE).getString("cookie","");
+        if(cookie.isEmpty()) { startLogin(); return; }
+        status.setText("正在恢复网易云登录状态…");
+        io.execute(() -> {
+            try {
+                JSONObject account=get(apiBase+"/user/account");
+                JSONObject profile=account.optJSONObject("profile");
+                String nickname=profile==null?"网易云账号":profile.optString("nickname","网易云账号");
+                runOnUiThread(() -> showLoggedIn(nickname));
+            } catch(Exception e) { runOnUiThread(() -> startLogin()); }
+        });
+    }
+    void showLoggedIn(String nickname) {
+        if(loginHeading!=null) loginHeading.setVisibility(View.GONE);
+        if(serverInput!=null) serverInput.setVisibility(View.GONE);
+        if(qr!=null) qr.setVisibility(View.GONE);
+        if(startLoginButton!=null) startLoginButton.setVisibility(View.GONE);
+        title.setText("欢迎回来");
+        artist.setText(nickname);
+        status.setText("网易云已登录 · 可以搜索歌曲和播客");
     }
     Bitmap sampleCover() {
         Bitmap b=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888); Canvas c=new Canvas(b);
@@ -286,13 +310,16 @@ public class MainActivity extends Activity {
                     JSONObject account=get(base+"/user/account");
                     JSONObject profile=account.optJSONObject("profile");
                     String nickname=profile==null?"网易云账号":profile.optString("nickname","网易云账号");
+                    final String loggedInName=nickname;
+                    runOnUiThread(() -> showLoggedIn(loggedInName));
                     msg="登录成功："+nickname+"（会话已保存）";
                 } catch(Exception accountError) {
+                    runOnUiThread(() -> showLoggedIn("网易云账号"));
                     msg="扫码成功；账号信息暂时无法读取";
                 }
             }
             final String displayMsg=msg;
-            runOnUiThread(() -> status.setText(displayMsg));
+            if(code!=803) runOnUiThread(() -> status.setText(displayMsg));
             if(code==803 || code==800) poller.shutdown();
         } catch(Exception e) { runOnUiThread(() -> status.setText("检查登录状态失败")); }
     }
