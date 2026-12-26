@@ -21,11 +21,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Extract Android source ZIP
-        run: |
-          unzip -q MinimalMusic-Android-source.zip -d source
-          test -f source/MinimalMusic/app/build.gradle
-          test -f source/MinimalMusic/settings.gradle
+          echo "===== MANIFEST ====="
+          cat source/MinimalMusic/app/src/main/AndroidManifest.xml
+          echo "===== MEDIA PERMISSION CODE ====="
+          grep -nEi "READ_EXTERNAL_STORAGE|READ_MEDIA|requestPermissions|checkSelfPermission|媒体权限|权限" source/MinimalMusic/app/src/main/java/com/example/minimalmusic/MainActivity.java || true
       - name: Change package name for test version
         run: |
           sed -i "s/applicationId .*/applicationId 'com.example.minimalmusic.test'/" source/MinimalMusic/app/build.gradle
