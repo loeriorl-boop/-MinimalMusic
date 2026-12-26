@@ -1,60 +1,53 @@
-name: Build Minimal Music Test APK
+name: Check Old APK Signature
 
 on: push
 
 jobs:
-  build:
+  inspect:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-
-      - name: Extract Android source ZIP
+      - name: Find previous successful build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CURRENT_RUN: ${{ github.run_id }}
         run: |
-          unzip -q MinimalMusic-Android-source.zip -d source
-          test -f source/MinimalMusic/app/build.gradle
-          test -f source/MinimalMusic/settings.gradle
+          RUN_ID=$(gh api "repos/$GH_REPO/actions/runs?per_page=30" \
+            --jq ".workflow_runs[] | select(.conclusion == \"success\" and (.id | tostring) != \"$CURRENT_RUN\") | .id" \
+            | head -n 1)
 
-      - name: Remove mandatory media permission prompt
+          if [ -z "$RUN_ID" ]; then
+            echo "ERROR: No previous successful run found."
+            exit 1
+          fi
+
+          echo "Previous successful run: $RUN_ID"
+          echo "OLD_RUN_ID=$RUN_ID" >> "$GITHUB_ENV"
+
+      - name: Download previous APK artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
+          gh run download "$OLD_RUN_ID" \
+            --name MinimalMusic-test-apk \
+            --dir old-apk
 
-          p = Path("source/MinimalMusic/app/src/main/java/com/example/minimalmusic/MainActivity.java")
-          s = p.read_text(encoding="utf-8")
+          find old-apk -type f
 
-          if "showPermissionDialog();" not in s:
-              raise SystemExit("ERROR: showPermissionDialog() was not found")
-
-          s = s.replace("showPermissionDialog();", "showNoSession();", 1)
-
-          p.write_text(s, encoding="utf-8")
-          print("Permission prompt call replaced successfully.")
-          PY
-
-      - name: Change package name for test version
+      - name: Inspect APK signature
         run: |
-          sed -i "s/applicationId .*/applicationId 'com.example.minimalmusic.test'/" source/MinimalMusic/app/build.gradle
-          grep -n "applicationId" source/MinimalMusic/app/build.gradle
+          APK=$(find old-apk -name "*.apk" | head -n 1)
 
-      - name: Build debug APK
-        run: gradle --no-daemon -p source/MinimalMusic :app:assembleDebug
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK not found."
+            exit 1
+          fi
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: MinimalMusic-test-apk
-          path: source/MinimalMusic/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" \
+            -name apksigner -type f | sort -V | tail -n 1)
+
+          "$APKSIGNER" verify --print-certs "$APK"
