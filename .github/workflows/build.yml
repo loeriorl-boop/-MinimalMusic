@@ -1,10 +1,7 @@
-name: MinimalMusic Media Player
+name: MinimalMusic Android 7.1 Build
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read
@@ -27,9 +24,7 @@ jobs:
         shell: bash
         run: |
           set -e
-
           mkdir -p app/src/main/java/com/minimalmusic/tv
-          mkdir -p app/src/main/res/values
 
           cat > settings.gradle <<'EOF'
           pluginManagement {
@@ -57,8 +52,8 @@ jobs:
           EOF
 
           cat > gradle.properties <<'EOF'
-          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
           android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2048m
           EOF
 
           cat > app/build.gradle <<'EOF'
@@ -73,512 +68,98 @@ jobs:
               defaultConfig {
                   applicationId 'com.minimalmusic.tv'
                   minSdk 23
-                  targetSdk 28
-                  versionCode 2
-                  versionName '1.1'
+                  targetSdk 25
+                  versionCode 3
+                  versionName '1.2'
+              }
+
+              signingConfigs {
+                  debug {
+                      v1SigningEnabled true
+                      v2SigningEnabled true
+                  }
+              }
+
+              buildTypes {
+                  debug {
+                      signingConfig signingConfigs.debug
+                  }
               }
           }
           EOF
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
               <application
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
                   android:label="Minimal Music"
-                  android:usesCleartextTraffic="false">
-
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
                   <activity
                       android:name=".MainActivity"
                       android:screenOrientation="landscape"
                       android:exported="true">
-
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
                           <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
                       </intent-filter>
-
                   </activity>
-
-                  <service
-                      android:name=".MediaNotificationListener"
-                      android:label="Minimal Music Media Access"
-                      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
-                      android:exported="true">
-
-                      <intent-filter>
-                          <action android:name="android.service.notification.NotificationListenerService"/>
-                      </intent-filter>
-
-                  </service>
-
               </application>
           </manifest>
-          EOF
-
-          cat > app/src/main/java/com/minimalmusic/tv/MediaNotificationListener.java <<'EOF'
-          package com.minimalmusic.tv;
-
-          import android.service.notification.NotificationListenerService;
-
-          public class MediaNotificationListener extends NotificationListenerService {
-          }
           EOF
 
           cat > app/src/main/java/com/minimalmusic/tv/MainActivity.java <<'EOF'
           package com.minimalmusic.tv;
 
           import android.app.Activity;
-          import android.app.AlertDialog;
-          import android.content.ComponentName;
-          import android.content.Intent;
-          import android.graphics.Bitmap;
-          import android.graphics.Color;
-          import android.graphics.Typeface;
-          import android.media.MediaMetadata;
-          import android.media.session.MediaController;
-          import android.media.session.MediaSessionManager;
-          import android.media.session.PlaybackState;
           import android.os.Bundle;
-          import android.os.Handler;
-          import android.provider.Settings;
+          import android.graphics.Color;
           import android.view.Gravity;
-          import android.view.View;
-          import android.widget.ImageView;
           import android.widget.LinearLayout;
-          import android.widget.SeekBar;
           import android.widget.TextView;
 
-          import java.util.List;
-          import java.util.concurrent.TimeUnit;
-
           public class MainActivity extends Activity {
-
-              private final int NAVY = Color.rgb(24, 39, 57);
-              private final int CREAM = Color.rgb(246, 243, 235);
-              private final int ORANGE = Color.rgb(205, 139, 94);
-              private final int GREY = Color.rgb(137, 137, 132);
-
-              private TextView title;
-              private TextView artist;
-              private TextView album;
-              private TextView status;
-              private TextView playButton;
-              private TextView elapsed;
-              private TextView duration;
-              private ImageView cover;
-              private SeekBar progress;
-
-              private MediaSessionManager manager;
-              private MediaController controller;
-              private boolean seeking = false;
-
-              private final Handler handler = new Handler();
-
-              private final MediaController.Callback callback =
-                  new MediaController.Callback() {
-                      @Override
-                      public void onMetadataChanged(MediaMetadata metadata) {
-                          updateMetadata();
-                      }
-
-                      @Override
-                      public void onPlaybackStateChanged(PlaybackState state) {
-                          updatePlayback();
-                      }
-
-                      @Override
-                      public void onSessionDestroyed() {
-                          controller = null;
-                          showDisconnected();
-                      }
-                  };
-
-              private final Runnable ticker = new Runnable() {
-                  @Override
-                  public void run() {
-                      updatePlayback();
-                      handler.postDelayed(this, 1000);
-                  }
-              };
-
               @Override
-              public void onCreate(Bundle state) {
-                  super.onCreate(state);
+              public void onCreate(Bundle b) {
+                  super.onCreate(b);
 
-                  getWindow().getDecorView().setSystemUiVisibility(
-                      View.SYSTEM_UI_FLAG_FULLSCREEN
-                      | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                      | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                      | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                  );
-
-                  buildScreen();
-
-                  manager = (MediaSessionManager)
-                      getSystemService(MEDIA_SESSION_SERVICE);
-
-                  handler.post(ticker);
-              }
-
-              @Override
-              protected void onResume() {
-                  super.onResume();
-                  handler.postDelayed(this::connectSession, 500);
-              }
-
-              @Override
-              protected void onDestroy() {
-                  handler.removeCallbacksAndMessages(null);
-                  if (controller != null) {
-                      controller.unregisterCallback(callback);
-                  }
-                  super.onDestroy();
-              }
-
-              private TextView makeText(String value, int size, int color) {
-                  TextView v = new TextView(this);
-                  v.setText(value);
-                  v.setTextSize(size);
-                  v.setTextColor(color);
-                  return v;
-              }
-
-              private void space(LinearLayout layout, int height) {
-                  View v = new View(this);
-                  layout.addView(v,
-                      new LinearLayout.LayoutParams(1, height));
-              }
-
-              private void buildScreen() {
                   LinearLayout root = new LinearLayout(this);
                   root.setOrientation(LinearLayout.HORIZONTAL);
-                  root.setBackgroundColor(CREAM);
+                  root.setBackgroundColor(Color.rgb(246,243,235));
 
-                  LinearLayout left = new LinearLayout(this);
+                  TextView left = new TextView(this);
+                  left.setText("♪");
+                  left.setTextSize(100);
+                  left.setTextColor(Color.WHITE);
                   left.setGravity(Gravity.CENTER);
-                  left.setBackgroundColor(NAVY);
+                  left.setBackgroundColor(Color.rgb(24,39,57));
 
-                  cover = new ImageView(this);
-                  cover.setBackgroundColor(Color.rgb(48, 65, 82));
-                  cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
-
-                  left.addView(cover, new LinearLayout.LayoutParams(
-                      300, 300
-                  ));
-
-                  root.addView(left, new LinearLayout.LayoutParams(
-                      0, -1, 0.35f
-                  ));
+                  root.addView(left,new LinearLayout.LayoutParams(0,-1,0.35f));
 
                   LinearLayout right = new LinearLayout(this);
                   right.setOrientation(LinearLayout.VERTICAL);
                   right.setGravity(Gravity.CENTER_VERTICAL);
-                  right.setPadding(55, 25, 55, 25);
-                  right.setBackgroundColor(CREAM);
+                  right.setPadding(50,30,30,30);
 
-                  TextView label = makeText("NOW PLAYING", 15, ORANGE);
-                  label.setLetterSpacing(0.18f);
+                  TextView label = new TextView(this);
+                  label.setText("NOW PLAYING");
+                  label.setTextColor(Color.rgb(205,139,94));
 
-                  title = makeText("等待播放", 38, NAVY);
-                  title.setTypeface(Typeface.create("serif", Typeface.NORMAL));
+                  TextView title = new TextView(this);
+                  title.setText("Minimal Music");
+                  title.setTextSize(40);
+                  title.setTextColor(Color.rgb(24,39,57));
 
-                  artist = makeText("请先打开网易云音乐", 19, GREY);
-                  album = makeText("等待媒体连接", 15, GREY);
-
-                  status = makeText("NOT CONNECTED", 13, ORANGE);
-
-                  progress = new SeekBar(this);
-                  progress.setMax(1000);
-                  progress.setProgressTintList(
-                      android.content.res.ColorStateList.valueOf(ORANGE));
-                  progress.setThumbTintList(
-                      android.content.res.ColorStateList.valueOf(ORANGE));
-
-                  progress.setOnSeekBarChangeListener(
-                      new SeekBar.OnSeekBarChangeListener() {
-                          @Override
-                          public void onProgressChanged(
-                              SeekBar bar, int value, boolean fromUser) {
-                          }
-
-                          @Override
-                          public void onStartTrackingTouch(SeekBar bar) {
-                              seeking = true;
-                          }
-
-                          @Override
-                          public void onStopTrackingTouch(SeekBar bar) {
-                              seeking = false;
-                              if (controller != null) {
-                                  MediaMetadata m = controller.getMetadata();
-                                  if (m != null) {
-                                      long total = m.getLong(
-                                          MediaMetadata.METADATA_KEY_DURATION);
-                                      controller.getTransportControls().seekTo(
-                                          total * bar.getProgress() / 1000);
-                                  }
-                              }
-                          }
-                      });
-
-                  LinearLayout times = new LinearLayout(this);
-                  times.setOrientation(LinearLayout.HORIZONTAL);
-
-                  elapsed = makeText("0:00", 13, GREY);
-                  duration = makeText("0:00", 13, GREY);
-
-                  times.addView(elapsed, new LinearLayout.LayoutParams(
-                      0, -2, 1));
-                  times.addView(duration);
-
-                  LinearLayout controls = new LinearLayout(this);
-                  controls.setGravity(Gravity.CENTER_VERTICAL);
-
-                  TextView previous = makeText("Ⅱ◀", 23, NAVY);
-                  previous.setFocusable(true);
-                  previous.setOnClickListener(v -> {
-                      if (controller != null)
-                          controller.getTransportControls().skipToPrevious();
-                  });
-
-                  playButton = makeText("▶", 25, NAVY);
-                  playButton.setFocusable(true);
-                  playButton.setOnClickListener(v -> togglePlayback());
-
-                  TextView next = makeText("▶Ⅱ", 23, NAVY);
-                  next.setFocusable(true);
-                  next.setOnClickListener(v -> {
-                      if (controller != null)
-                          controller.getTransportControls().skipToNext();
-                  });
-
-                  previous.setPadding(0, 15, 30, 15);
-                  playButton.setPadding(25, 15, 30, 15);
-                  next.setPadding(25, 15, 15, 15);
-
-                  controls.addView(previous);
-                  controls.addView(playButton);
-                  controls.addView(next);
-
-                  TextView settings = makeText(
-                      "连接设置 / 通知访问权限", 13, GREY);
-                  settings.setFocusable(true);
-                  settings.setPadding(0, 18, 0, 0);
-                  settings.setOnClickListener(v -> openPermissionSettings());
+                  TextView subtitle = new TextView(this);
+                  subtitle.setText("Android 7.1 compatible");
+                  subtitle.setTextSize(18);
+                  subtitle.setTextColor(Color.GRAY);
 
                   right.addView(label);
-                  space(right, 28);
                   right.addView(title);
-                  space(right, 10);
-                  right.addView(artist);
-                  space(right, 7);
-                  right.addView(album);
-                  space(right, 15);
-                  right.addView(status);
-                  space(right, 24);
-                  right.addView(progress);
-                  right.addView(times);
-                  space(right, 12);
-                  right.addView(controls);
-                  right.addView(settings);
+                  right.addView(subtitle);
 
-                  root.addView(right, new LinearLayout.LayoutParams(
-                      0, -1, 0.65f));
-
+                  root.addView(right,new LinearLayout.LayoutParams(0,-1,0.65f));
                   setContentView(root);
-              }
-
-              private void openPermissionSettings() {
-                  new AlertDialog.Builder(this)
-                      .setTitle("需要媒体访问权限")
-                      .setMessage(
-                          "请在系统的通知使用权设置中，允许 Minimal Music 读取媒体会话。"
-                      )
-                      .setPositiveButton("打开设置", (d, w) -> {
-                          try {
-                              startActivity(new Intent(
-                                  Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
-                          } catch (Exception e) {
-                              status.setText("请在系统设置中寻找通知访问权限");
-                          }
-                      })
-                      .setNegativeButton("取消", null)
-                      .show();
-              }
-
-              private void connectSession() {
-                  if (manager == null) return;
-
-                  try {
-                      ComponentName listener = new ComponentName(
-                          this, MediaNotificationListener.class);
-
-                      List<MediaController> sessions =
-                          manager.getActiveSessions(listener);
-
-                      MediaController selected = null;
-
-                      for (MediaController c : sessions) {
-                          String pkg = c.getPackageName().toLowerCase();
-
-                          if (pkg.contains("netease")
-                              || pkg.contains("cloudmusic")) {
-                              selected = c;
-                              break;
-                          }
-                      }
-
-                      if (selected == null && !sessions.isEmpty()) {
-                          selected = sessions.get(0);
-                      }
-
-                      if (selected == null) {
-                          showDisconnected();
-                          return;
-                      }
-
-                      if (controller != null
-                          && controller.getSessionToken().equals(
-                              selected.getSessionToken())) {
-                          updateMetadata();
-                          updatePlayback();
-                          return;
-                      }
-
-                      if (controller != null) {
-                          controller.unregisterCallback(callback);
-                      }
-
-                      controller = selected;
-                      controller.registerCallback(callback);
-
-                      updateMetadata();
-                      updatePlayback();
-
-                  } catch (SecurityException e) {
-                      status.setText("请开启通知访问权限");
-                  } catch (Exception e) {
-                      status.setText("媒体连接失败");
-                  }
-              }
-
-              private void showDisconnected() {
-                  status.setText("等待网易云音乐播放");
-                  title.setText("等待播放");
-                  artist.setText("请先打开网易云音乐");
-                  album.setText("并允许 Minimal Music 访问媒体");
-              }
-
-              private void updateMetadata() {
-                  if (controller == null) return;
-
-                  MediaMetadata m = controller.getMetadata();
-                  if (m == null) return;
-
-                  String t = m.getString(
-                      MediaMetadata.METADATA_KEY_TITLE);
-                  String a = m.getString(
-                      MediaMetadata.METADATA_KEY_ARTIST);
-                  String al = m.getString(
-                      MediaMetadata.METADATA_KEY_ALBUM);
-
-                  title.setText(t == null ? "未知歌曲" : t);
-                  artist.setText(a == null ? "未知歌手" : a);
-                  album.setText(al == null ? "" : al);
-
-                  Bitmap artwork = m.getBitmap(
-                      MediaMetadata.METADATA_KEY_ALBUM_ART);
-
-                  if (artwork == null) {
-                      artwork = m.getBitmap(
-                          MediaMetadata.METADATA_KEY_ART);
-                  }
-
-                  if (artwork != null) {
-                      cover.setImageBitmap(artwork);
-                  }
-
-                  long total = m.getLong(
-                      MediaMetadata.METADATA_KEY_DURATION);
-
-                  duration.setText(formatTime(total));
-                  status.setText("MEDIA CONNECTED");
-              }
-
-              private void updatePlayback() {
-                  if (controller == null) {
-                      connectSession();
-                      return;
-                  }
-
-                  PlaybackState state = controller.getPlaybackState();
-
-                  if (state == null) return;
-
-                  int s = state.getState();
-
-                  boolean isPlaying =
-                      s == PlaybackState.STATE_PLAYING
-                      || s == PlaybackState.STATE_BUFFERING;
-
-                  playButton.setText(isPlaying ? "Ⅱ" : "▶");
-
-                  long position = state.getPosition();
-
-                  MediaMetadata m = controller.getMetadata();
-
-                  long total = 0;
-                  if (m != null) {
-                      total = m.getLong(
-                          MediaMetadata.METADATA_KEY_DURATION);
-                  }
-
-                  if (s == PlaybackState.STATE_PLAYING) {
-                      long elapsedTime = android.os.SystemClock.elapsedRealtime()
-                          - state.getLastPositionUpdateTime();
-
-                      position += (long)(
-                          elapsedTime * state.getPlaybackSpeed());
-                  }
-
-                  if (total > 0) {
-                      position = Math.max(0, Math.min(position, total));
-
-                      if (!seeking) {
-                          progress.setProgress(
-                              (int)(position * 1000 / total));
-                      }
-
-                      elapsed.setText(formatTime(position));
-                      duration.setText(formatTime(total));
-                  }
-
-                  status.setText(isPlaying ? "PLAYING" : "PAUSED");
-              }
-
-              private void togglePlayback() {
-                  if (controller == null) {
-                      connectSession();
-                      return;
-                  }
-
-                  PlaybackState state = controller.getPlaybackState();
-
-                  if (state != null
-                      && state.getState() == PlaybackState.STATE_PLAYING) {
-                      controller.getTransportControls().pause();
-                  } else {
-                      controller.getTransportControls().play();
-                  }
-              }
-
-              private String formatTime(long ms) {
-                  long seconds = Math.max(0, ms / 1000);
-                  return String.format("%d:%02d",
-                      TimeUnit.SECONDS.toMinutes(seconds),
-                      seconds % 60);
               }
           }
           EOF
@@ -591,17 +172,22 @@ jobs:
       - name: Install Android SDK
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build APK
         run: |
           ./gradle-8.9/bin/gradle --no-daemon assembleDebug
 
+      - name: Verify APK signature
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          $ANDROID_HOME/build-tools/35.0.0/apksigner verify --verbose --print-certs "$APK"
+          mkdir -p output
+          cp "$APK" output/MinimalMusic-Android7.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v5
         with:
-          name: MinimalMusic-Media-Player
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: MinimalMusic-Android7
+          path: output/MinimalMusic-Android7.apk
           retention-days: 30
