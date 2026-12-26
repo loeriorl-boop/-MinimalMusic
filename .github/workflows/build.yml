@@ -1,6 +1,9 @@
 name: Test Minimal Music
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
