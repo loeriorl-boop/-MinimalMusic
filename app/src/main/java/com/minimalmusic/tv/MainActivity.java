@@ -54,6 +54,11 @@ public class MainActivity extends Activity {
     private String qrKey = "";
     private ScheduledExecutorService poller;
     private int panelColor = 0xff596477;
+    private final java.util.ArrayList<Long> lyricTimes = new java.util.ArrayList<>();
+    private final java.util.ArrayList<String> lyricLines = new java.util.ArrayList<>();
+    private TextView lyricDisplay;
+    private final Handler lyricHandler = new Handler(Looper.getMainLooper());
+    private final Runnable lyricTicker = new Runnable(){ public void run(){ updateSyncedLyric(); lyricHandler.postDelayed(this,250); }};
 
     int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density); }
     GradientDrawable bg(int color, int radius) {
@@ -496,7 +501,51 @@ public class MainActivity extends Activity {
     void playQueueStep(int delta){if(queueIds.isEmpty()){playbackState.setText("播放队列为空");return;}queueIndex=(queueIndex+delta+queueIds.size())%queueIds.size();playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));}
     void cycleRepeat(){repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ALL:repeatMode==Player.REPEAT_MODE_ALL?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF;if(player!=null)player.setRepeatMode(repeatMode);playbackState.setText(repeatMode==Player.REPEAT_MODE_OFF?"循环：关闭":repeatMode==Player.REPEAT_MODE_ALL?"循环：列表":"循环：单曲");}
     void showQueue(){if(queueNames.isEmpty()){playbackState.setText("播放队列为空");return;}new android.app.AlertDialog.Builder(this).setTitle("播放队列").setItems(queueNames.toArray(new String[0]),(d,w)->{queueIndex=w;playSong(queueIds.get(w),queueNames.get(w),queueArtists.get(w),queueArts.get(w));}).setNegativeButton("关闭",null).show();}
-    void showCurrentLyrics(){long id=queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;if(id<=0){playbackState.setText("请先播放一首歌曲");return;}playbackState.setText("正在获取歌词…");io.execute(()->{try{JSONObject r=get(apiBase+"/lyric?id="+id);JSONObject l=r.optJSONObject("lrc");String text=l==null?"暂时没有可用歌词":l.optString("lyric","暂时没有可用歌词");final String lyric=text;runOnUiThread(()->new android.app.AlertDialog.Builder(this).setTitle(title.getText().toString()+" · 歌词").setMessage(lyric).setPositiveButton("关闭",null).show());}catch(Exception e){runOnUiThread(()->playbackState.setText("歌词暂不可用"));}});}
+    void showCurrentLyrics() {
+        long id=queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;
+        if(id<=0){playbackState.setText("请先播放一首歌曲");return;}
+        playbackState.setText("正在获取歌词…");
+        io.execute(()->{
+            try {
+                JSONObject response=get(apiBase+"/lyric?id="+id);
+                JSONObject l=response.optJSONObject("lrc");
+                String raw=l==null?"":l.optString("lyric","");
+                final String lyric=raw;
+                runOnUiThread(()->{
+                    lyricTimes.clear(); lyricLines.clear();
+                    java.util.regex.Pattern pattern=java.util.regex.Pattern.compile("\\[(\\d{1,2}):(\\d{2})(?:\\.(\\d{1,3}))?\\](.*)");
+                    for(String line:lyric.split("\\n")){
+                        java.util.regex.Matcher m=pattern.matcher(line);
+                        while(m.find()){
+                            long ms=(Long.parseLong(m.group(1))*60+Long.parseLong(m.group(2)))*1000;
+                            if(m.group(3)!=null){String frac=m.group(3);ms+=Long.parseLong(frac)*(frac.length()==1?100:frac.length()==2?10:1);}
+                            lyricTimes.add(ms);lyricLines.add(m.group(4).trim());
+                        }
+                    }
+                    if(lyricLines.isEmpty()){lyricLines.add(lyric.isEmpty()?"暂无可用歌词":lyric);lyricTimes.add(0L);}
+                    android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+                    lyricDisplay=new TextView(this);lyricDisplay.setTextSize(20);lyricDisplay.setTextColor(0xff20334b);
+                    lyricDisplay.setGravity(Gravity.CENTER);lyricDisplay.setPadding(dp(18),dp(18),dp(18),dp(18));
+                    scroll.addView(lyricDisplay);
+                    android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("逐句同步歌词").setView(scroll).setPositiveButton("关闭",null).create();
+                    dialog.setOnDismissListener(x->lyricHandler.removeCallbacks(lyricTicker));
+                    dialog.show(); updateSyncedLyric(); lyricHandler.removeCallbacks(lyricTicker);lyricHandler.post(lyricTicker);
+                });
+            }catch(Exception e){runOnUiThread(()->playbackState.setText("歌词暂不可用"));}
+        });
+    }
+    void updateSyncedLyric(){
+        if(lyricDisplay==null||lyricLines.isEmpty())return;
+        long pos=player==null?0:Math.max(0,player.getCurrentPosition());
+        int active=0;
+        for(int i=0;i<lyricTimes.size();i++){if(lyricTimes.get(i)<=pos)active=i;else break;}
+        StringBuilder text=new StringBuilder();
+        for(int i=Math.max(0,active-2);i<Math.min(lyricLines.size(),active+4);i++){
+            if(i==active)text.append("▶  ").append(lyricLines.get(i)).append("\\n\\n");
+            else text.append(lyricLines.get(i)).append("\\n\\n");
+        }
+        lyricDisplay.setText(text.toString());
+    }
     void showCurrentComments() {
         long id=queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;
         if(id<=0){playbackState.setText("请先播放一首歌曲");return;}
