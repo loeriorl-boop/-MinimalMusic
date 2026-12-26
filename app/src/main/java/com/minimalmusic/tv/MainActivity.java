@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     private LinearLayout results;
     private ExoPlayer player;
     private String apiBase = "https://minimalmusic-netease-api.onrender.com";
+    private long accountUid = 0;
     private TextView playbackState;
     private ProgressBar playbackProgress;
     private final Handler progressHandler = new Handler(Looper.getMainLooper());
@@ -190,6 +191,7 @@ public class MainActivity extends Activity {
                 JSONObject account=get(apiBase+"/user/account");
                 JSONObject profile=account.optJSONObject("profile");
                 String nickname=profile==null?"网易云账号":profile.optString("nickname","网易云账号");
+                if(profile!=null) accountUid=profile.optLong("userId",0);
                 runOnUiThread(() -> showLoggedIn(nickname));
             } catch(Exception e) { runOnUiThread(() -> startLogin()); }
         });
@@ -323,15 +325,10 @@ public class MainActivity extends Activity {
     void loadLibrary(String label,String endpoint) {
         String path=endpoint;
         if(endpoint.equals("/user/playlist") || endpoint.equals("/likelist") || endpoint.equals("/user/record")) {
-            try {
-                JSONObject account=get(apiBase+"/user/account");
-                JSONObject profile=account.optJSONObject("profile");
-                long uid=profile==null?0:profile.optLong("userId",0);
-                if(uid<=0) { playbackState.setText("无法读取账号信息"); return; }
-                if(endpoint.equals("/user/playlist")) path+="?uid="+uid+"&limit=100";
-                if(endpoint.equals("/likelist")) path+="?uid="+uid;
-                if(endpoint.equals("/user/record")) path+="?uid="+uid+"&type=1";
-            } catch(Exception e) { playbackState.setText("账号信息读取失败"); return; }
+            if(accountUid<=0) { playbackState.setText("账号资料尚未读取，请重新登录"); return; }
+            if(endpoint.equals("/user/playlist")) path+="?uid="+accountUid+"&limit=100";
+            if(endpoint.equals("/likelist")) path+="?uid="+accountUid;
+            if(endpoint.equals("/user/record")) path+="?uid="+accountUid+"&type=1";
         }
         playbackState.setText("正在加载"+label+"…"); results.removeAllViews();
         final String requestPath=path;
@@ -450,6 +447,7 @@ public class MainActivity extends Activity {
                     JSONObject account=get(base+"/user/account");
                     JSONObject profile=account.optJSONObject("profile");
                     String nickname=profile==null?"网易云账号":profile.optString("nickname","网易云账号");
+                    if(profile!=null) accountUid=profile.optLong("userId",0);
                     final String loggedInName=nickname;
                     runOnUiThread(() -> showLoggedIn(loggedInName));
                     msg="登录成功："+nickname+"（会话已保存）";
