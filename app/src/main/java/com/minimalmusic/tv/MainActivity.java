@@ -181,7 +181,8 @@ public class MainActivity extends Activity {
                     msg="扫码成功，但服务端没有返回会话数据";
                 }
             }
-            runOnUiThread(() -> status.setText(msg));
+            final String displayMsg=msg;
+            runOnUiThread(() -> status.setText(displayMsg));
             if(code==803 || code==800) poller.shutdown();
         } catch(Exception e) { runOnUiThread(() -> status.setText("检查登录状态失败")); }
     }
