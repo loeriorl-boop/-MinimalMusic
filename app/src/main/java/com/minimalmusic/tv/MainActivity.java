@@ -61,66 +61,116 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(5894 | 1024 | 512);
         build();
     }
+    LinearLayout loginPanel, appPanel;
+    Button logoutButton;
     void build() {
-        root = new LinearLayout(this); root.setOrientation(LinearLayout.HORIZONTAL); root.setBackgroundColor(0xfff5f0e7); setContentView(root);
-        left = new FrameLayout(this); left.setBackgroundColor(panelColor);
-        root.addView(left, new LinearLayout.LayoutParams(0,-1,35));
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.HORIZONTAL);
+        root.setBackgroundColor(0xfff5f0e7);
+        setContentView(root);
+
+        left = new FrameLayout(this);
+        left.setBackgroundColor(panelColor);
+        root.addView(left,new LinearLayout.LayoutParams(0,-1,35));
         coverFrame = new FrameLayout(this);
-        coverFrame.setBackground(bg(0xffc58b70,20));
-        FrameLayout.LayoutParams cfp = new FrameLayout.LayoutParams(dp(240),dp(240),Gravity.CENTER);
-        left.addView(coverFrame,cfp);
-        cover = new ImageView(this); cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        cover.setImageBitmap(sampleCover()); coverFrame.addView(cover,new FrameLayout.LayoutParams(-1,-1));
+        coverFrame.setBackground(bg(0xffc58b70,18));
+        left.addView(coverFrame,new FrameLayout.LayoutParams(dp(240),dp(240),Gravity.CENTER));
+        cover = new ImageView(this);
+        cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        cover.setImageBitmap(sampleCover());
+        coverFrame.addView(cover,new FrameLayout.LayoutParams(-1,-1));
         extractColor(sampleCover());
 
-        right = new LinearLayout(this); right.setOrientation(LinearLayout.VERTICAL); right.setGravity(Gravity.CENTER_VERTICAL); right.setPadding(dp(36),dp(20),dp(28),dp(20));
+        right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setPadding(dp(30),dp(18),dp(26),dp(16));
+        right.setBackgroundColor(0xfff5f0e7);
         root.addView(right,new LinearLayout.LayoutParams(0,-1,65));
-        TextView now=label("NOW PLAYING",12,0xffc78354); now.setLetterSpacing(.16f); right.addView(now);
-        title=label("等待登录",32,0xff20334b); title.setTypeface(Typeface.SERIF,Typeface.BOLD);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(18); right.addView(title,p);
-        artist=label("网易云音乐",15,0xff888783); p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(8); right.addView(artist,p);
 
-        loginHeading=label("扫码登录",18,0xff20334b); p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(28); right.addView(loginHeading,p);
-        serverInput=new EditText(this); serverInput.setSingleLine(true); serverInput.setTextSize(13); serverInput.setHint("输入已部署的网易云 API 地址，例如 https://你的域名");
-        right.addView(serverInput,new LinearLayout.LayoutParams(-1,dp(48)));
-        qr=new ImageView(this); qr.setScaleType(ImageView.ScaleType.FIT_CENTER); qr.setBackground(bg(0xffffffff,12));
-        p=new LinearLayout.LayoutParams(dp(150),dp(150)); p.topMargin=dp(8); right.addView(qr,p);
-        status=label("填写 API 地址后生成真实二维码",13,0xffc78354); p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(8); right.addView(status,p);
-        startLoginButton=new Button(this); startLoginButton.setText("获取登录二维码"); p=new LinearLayout.LayoutParams(-2,dp(48)); p.topMargin=dp(8); right.addView(startLoginButton,p);
-        startLoginButton.setOnClickListener(v -> startLogin());
-        Button logout=new Button(this); logout.setText("退出网易云登录"); p=new LinearLayout.LayoutParams(-2,dp(40)); right.addView(logout,p);
-        logout.setOnClickListener(v -> {
-            getSharedPreferences("netease_session",MODE_PRIVATE).edit().remove("cookie").remove("saved_at").apply();
-            status.setText("已清除本机登录会话");
-        });
+        TextView now=label("NOW PLAYING",11,0xffc78354);
+        now.setLetterSpacing(.18f);
+        right.addView(now);
+        title=label("等待登录",29,0xff20334b);
+        title.setTypeface(Typeface.SERIF,Typeface.BOLD);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+        p.topMargin=dp(12); right.addView(title,p);
+        artist=label("MinimalMusic",14,0xff888783);
+        p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(5); right.addView(artist,p);
 
-        searchInput=new EditText(this); searchInput.setSingleLine(true); searchInput.setTextSize(15);
-        searchInput.setHint("搜索网易云歌曲"); p=new LinearLayout.LayoutParams(-1,dp(48)); p.topMargin=dp(18); right.addView(searchInput,p);
-        Button search=new Button(this); search.setText("搜索歌曲"); p=new LinearLayout.LayoutParams(-2,dp(44)); right.addView(search,p);
-        search.setOnClickListener(v -> searchSongs());
-        Button podcasts=new Button(this); podcasts.setText("搜索播客"); p=new LinearLayout.LayoutParams(-2,dp(44)); right.addView(podcasts,p);
-        podcasts.setOnClickListener(v -> searchPodcasts());
-        playbackState=label("尚未播放",12,0xff888783); p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(8); right.addView(playbackState,p);
+        playbackState=label("尚未播放",12,0xff888783);
+        p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(10); right.addView(playbackState,p);
         playbackProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         playbackProgress.setMax(1000);
-        android.graphics.drawable.ClipDrawable orangeTrack = new android.graphics.drawable.ClipDrawable(bg(0xffc78354, 2), Gravity.LEFT, android.graphics.drawable.ClipDrawable.HORIZONTAL);
-        android.graphics.drawable.LayerDrawable track = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{bg(0xffe6ded2, 2), orangeTrack});
-        track.setId(0, android.R.id.background);
-        track.setId(1, android.R.id.progress);
-        playbackProgress.setProgressDrawable(track);
-        playbackProgress.setIndeterminate(false);
-        playbackProgress.setPadding(0,0,0,0);
-        p=new LinearLayout.LayoutParams(-1,dp(3)); p.topMargin=dp(10); right.addView(playbackProgress,p);
+        android.graphics.drawable.ClipDrawable orangeTrack = new android.graphics.drawable.ClipDrawable(bg(0xffc78354,2),Gravity.LEFT,android.graphics.drawable.ClipDrawable.HORIZONTAL);
+        android.graphics.drawable.LayerDrawable track = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{bg(0xffe6ded2,2),orangeTrack});
+        track.setId(0,android.R.id.background); track.setId(1,android.R.id.progress);
+        playbackProgress.setProgressDrawable(track); playbackProgress.setIndeterminate(false); playbackProgress.setPadding(0,0,0,0);
+        p=new LinearLayout.LayoutParams(-1,dp(3)); p.topMargin=dp(7); right.addView(playbackProgress,p);
         progressHandler.post(progressUpdater);
+
+        loginPanel=new LinearLayout(this);
+        loginPanel.setOrientation(LinearLayout.VERTICAL);
+        p=new LinearLayout.LayoutParams(-1,0,1); p.topMargin=dp(12); right.addView(loginPanel,p);
+        loginHeading=label("登录网易云音乐",19,0xff20334b);
+        loginHeading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        loginPanel.addView(loginHeading);
+        TextView loginHint=label("扫码后即可进入音乐库",12,0xff888783);
+        p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(5); loginPanel.addView(loginHint,p);
+        serverInput=new EditText(this); serverInput.setSingleLine(true); serverInput.setTextSize(12);
+        serverInput.setHint("网易云 API 地址");
+        p=new LinearLayout.LayoutParams(-1,dp(42)); p.topMargin=dp(8); loginPanel.addView(serverInput,p);
+        qr=new ImageView(this); qr.setScaleType(ImageView.ScaleType.FIT_CENTER); qr.setBackground(bg(0xffffffff,10));
+        p=new LinearLayout.LayoutParams(dp(132),dp(132)); p.topMargin=dp(7); loginPanel.addView(qr,p);
+        status=label("正在准备扫码登录…",12,0xffc78354);
+        p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(6); loginPanel.addView(status,p);
+        startLoginButton=new Button(this); startLoginButton.setText("重新获取二维码");
+        p=new LinearLayout.LayoutParams(-2,dp(42)); p.topMargin=dp(5); loginPanel.addView(startLoginButton,p);
+        startLoginButton.setOnClickListener(v -> startLogin());
+
+        appPanel=new LinearLayout(this);
+        appPanel.setOrientation(LinearLayout.VERTICAL);
+        appPanel.setVisibility(View.GONE);
+        p=new LinearLayout.LayoutParams(-1,0,1); p.topMargin=dp(12); right.addView(appPanel,p);
+        TextView section=label("音乐库",20,0xff20334b);
+        section.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        appPanel.addView(section);
+        TextView sub=label("搜索歌曲，或探索播客节目",12,0xff888783);
+        p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(3); appPanel.addView(sub,p);
+        searchInput=new EditText(this); searchInput.setSingleLine(true); searchInput.setTextSize(14);
+        searchInput.setHint("输入歌曲、歌手或播客名称");
+        p=new LinearLayout.LayoutParams(-1,dp(44)); p.topMargin=dp(8); appPanel.addView(searchInput,p);
+        LinearLayout actions=new LinearLayout(this); actions.setOrientation(LinearLayout.HORIZONTAL);
+        p=new LinearLayout.LayoutParams(-1,dp(42)); p.topMargin=dp(4); appPanel.addView(actions,p);
+        Button search=new Button(this); search.setText("搜索歌曲");
+        actions.addView(search,new LinearLayout.LayoutParams(0,-1,1));
+        search.setOnClickListener(v -> searchSongs());
+        Button podcasts=new Button(this); podcasts.setText("播客");
+        actions.addView(podcasts,new LinearLayout.LayoutParams(0,-1,1));
+        podcasts.setOnClickListener(v -> searchPodcasts());
+        ScrollView scroll=new ScrollView(this);
         results=new LinearLayout(this); results.setOrientation(LinearLayout.VERTICAL);
-        ScrollView scroll=new ScrollView(this); scroll.addView(results);
-        p=new LinearLayout.LayoutParams(-1,0,1); p.topMargin=dp(6); right.addView(scroll,p);
-        Button toggle=new Button(this); toggle.setText("播放 / 暂停"); right.addView(toggle,new LinearLayout.LayoutParams(-2,dp(44)));
+        scroll.addView(results);
+        p=new LinearLayout.LayoutParams(-1,0,1); p.topMargin=dp(4); appPanel.addView(scroll,p);
+        LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER_VERTICAL);
+        appPanel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(42)));
+        Button toggle=new Button(this); toggle.setText("播放 / 暂停");
+        bottom.addView(toggle,new LinearLayout.LayoutParams(0,-1,1));
         toggle.setOnClickListener(v -> { if(player!=null) { if(player.isPlaying()) player.pause(); else player.play(); } });
-        apiBase=serverInput.getText().toString().trim();
+        logoutButton=new Button(this); logoutButton.setText("退出登录");
+        bottom.addView(logoutButton,new LinearLayout.LayoutParams(0,-1,1));
+        logoutButton.setOnClickListener(v -> {
+            getSharedPreferences("netease_session",MODE_PRIVATE).edit().remove("cookie").remove("saved_at").apply();
+            if(appPanel!=null) appPanel.setVisibility(View.GONE);
+            if(loginPanel!=null) loginPanel.setVisibility(View.VISIBLE);
+            title.setText("等待登录"); artist.setText("MinimalMusic");
+            status.setText("已退出登录，请重新扫码");
+            if(qr!=null) qr.setImageDrawable(null);
+            startLogin();
+        });
+
         serverInput.setText(getSharedPreferences("netease_session",MODE_PRIVATE).getString("api_base","https://minimalmusic-netease-api.onrender.com"));
-        // Automatically request a real login QR as soon as the screen is ready.
-        qr.postDelayed(() -> restoreSessionOrLogin(), 500);
+        apiBase=serverInput.getText().toString().trim();
+        qr.postDelayed(() -> restoreSessionOrLogin(),500);
     }
     void restoreSessionOrLogin() {
         String cookie=getSharedPreferences("netease_session",MODE_PRIVATE).getString("cookie","");
@@ -136,13 +186,11 @@ public class MainActivity extends Activity {
         });
     }
     void showLoggedIn(String nickname) {
-        if(loginHeading!=null) loginHeading.setVisibility(View.GONE);
-        if(serverInput!=null) serverInput.setVisibility(View.GONE);
-        if(qr!=null) qr.setVisibility(View.GONE);
-        if(startLoginButton!=null) startLoginButton.setVisibility(View.GONE);
-        title.setText("欢迎回来");
+        if(loginPanel!=null) loginPanel.setVisibility(View.GONE);
+        if(appPanel!=null) appPanel.setVisibility(View.VISIBLE);
+        title.setText("准备好听音乐了吗？");
         artist.setText(nickname);
-        status.setText("网易云已登录 · 可以搜索歌曲和播客");
+        playbackState.setText("已连接网易云音乐 · 搜索歌曲开始播放");
     }
     Bitmap sampleCover() {
         Bitmap b=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888); Canvas c=new Canvas(b);
