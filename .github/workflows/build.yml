@@ -1,45 +1,43 @@
-name: Build Minimal Music APK
+name: Build Minimal Music Test APK
 
 on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
+workflow_dispatch:
+push:
+branches:
+- main
 
 permissions:
-  contents: read
+contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+build:
+runs-on: ubuntu-latest
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-
-      - name: Extract Android source ZIP
-        run: |
-          unzip -q MinimalMusic-Android-source.zip -d source
-          test -f source/MinimalMusic/app/build.gradle
-          test -f source/MinimalMusic/settings.gradle
-
-      - name: Build debug APK
-        run: gradle --no-daemon -p source/MinimalMusic :app:assembleDebug
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: MinimalMusic-debug-apk
-          path: source/MinimalMusic/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
+  - name: Set up JDK 17
+    uses: actions/setup-java@v4
+    with:
+      distribution: temurin
+      java-version: '17'
+  - name: Set up Gradle
+    uses: gradle/actions/setup-gradle@v4
+    with:
+      gradle-version: '8.7'
+  - name: Extract Android source ZIP
+    run: |
+      unzip -q MinimalMusic-Android-source.zip -d source
+      test -f source/MinimalMusic/app/build.gradle
+      test -f source/MinimalMusic/settings.gradle
+  - name: Change package name for test version
+    run: |
+      sed -i "s/applicationId .*/applicationId 'com.example.minimalmusic.test'/" source/MinimalMusic/app/build.gradle
+  - name: Build debug APK
+    run: gradle --no-daemon -p source/MinimalMusic :app:assembleDebug
+  - name: Upload APK artifact
+    uses: actions/upload-artifact@v4
+    with:
+      name: MinimalMusic-test-apk
+      path: source/MinimalMusic/app/build/outputs/apk/debug/app-debug.apk
+      if-no-files-found: error
