@@ -1,11 +1,17 @@
-name: Test Workflow
-
-on:
-push:
-
-jobs:
-test:
-runs-on: ubuntu-latest
-steps:
-- name: Test
-run: echo “GitHub Actions is working”
+{
+  "name": "Test Workflow",
+  "on": {
+    "workflow_dispatch": null
+  },
+  "jobs": {
+    "test": {
+      "runs-on": "ubuntu-latest",
+      "steps": [
+        {
+          "name": "Test",
+          "run": "echo GitHub Actions is working"
+        }
+      ]
+    }
+  }
+}
