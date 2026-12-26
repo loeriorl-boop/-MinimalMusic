@@ -1,4 +1,4 @@
-name: Search Old Signing Key
+name: Compare Old APK Signatures
 
 on: push
 
@@ -7,53 +7,74 @@ permissions:
   actions: read
 
 jobs:
-  inspect:
+  compare:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
+      - name: Setup Android tools
+        uses: android-actions/setup-android@v3
 
-      - name: Search repository files
-        run: |
-          echo "===== KEY FILES IN REPOSITORY ====="
-          find . -type f \( \
-            -iname "*.jks" -o \
-            -iname "*.keystore" -o \
-            -iname "debug.keystore" \
-          \) -print
+      - name: Install build tools
+        run: sdkmanager "build-tools;35.0.0"
 
-          echo "===== KEY FILES IN GIT HISTORY ====="
-          git log --all --name-only --pretty=format: | \
-            grep -Ei '\.(jks|keystore)$|debug\.keystore$' | \
-            sort -u || true
-
-      - name: Search source ZIP
-        run: |
-          echo "===== KEY FILES INSIDE SOURCE ZIP ====="
-          if [ -f MinimalMusic-Android-source.zip ]; then
-            unzip -Z1 MinimalMusic-Android-source.zip | \
-              grep -Ei '\.(jks|keystore)$|debug\.keystore$' || true
-          else
-            echo "Source ZIP not found."
-          fi
-
-      - name: Search previous GitHub artifacts
+      - name: Compare historical APK signatures
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          echo "===== AVAILABLE ARTIFACTS ====="
-          gh api "repos/$GH_REPO/actions/artifacts?per_page=100" \
-            --jq '.artifacts[] | [.name, .workflow_run.id, .expired] | @tsv'
+          EXPECTED="ab9332cb5b78ff172e922af73b9f0b3760c0bb15d689acfa2c8f46727428c329"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
 
-          echo "===== POSSIBLE KEY ARTIFACTS ====="
-          gh api "repos/$GH_REPO/actions/artifacts?per_page=100" \
-            --jq '.artifacts[] | select(.name | test("key|sign|jks|keystore"; "i")) | [.name, .workflow_run.id] | @tsv'
+          mkdir -p old-apks
 
-      - name: Finish report
-        run: |
-          echo "===== SEARCH COMPLETED ====="
-          echo "Please send the complete search results."
+          echo "===== EXPECTED OLD SIGNATURE ====="
+          echo "$EXPECTED"
+
+          check_artifact() {
+            RUN_ID="$1"
+            NAME="$2"
+            DIR="old-apks/$RUN_ID"
+
+            echo ""
+            echo "===== CHECKING RUN $RUN_ID ====="
+
+            mkdir -p "$DIR"
+
+            if gh run download "$RUN_ID" \
+              --repo "$GH_REPO" \
+              --name "$NAME" \
+              --dir "$DIR"; then
+
+              find "$DIR" -type f -name "*.apk" | while read APK; do
+                echo ""
+                echo "APK: $APK"
+
+                "$APKSIGNER" verify --print-certs "$APK" 2>&1 \
+                  | grep -E "Signer #1 certificate SHA-256 digest|Signer:|certificate SHA-256 digest" \
+                  || true
+
+                HASH=$("$APKSIGNER" verify --print-certs "$APK" 2>&1 \
+                  | grep -i "certificate SHA-256 digest" \
+                  | head -1 \
+                  | awk '{print $NF}')
+
+                if [ "$HASH" = "$EXPECTED" ]; then
+                  echo "***** MATCH: OLD SIGNATURE FOUND *****"
+                else
+                  echo "Signature does not match."
+                fi
+              done
+            else
+              echo "Could not download artifact."
+            fi
+          }
+
+          check_artifact 52002742692 MinimalMusic-test-apk
+          check_artifact 52001567698 MinimalMusic-test-apk
+          check_artifact 52001055558 MinimalMusic-test-apk
+          check_artifact 51996631519 MinimalMusic-test-apk
+          check_artifact 51992334865 MinimalMusic-debug-apk
+          check_artifact 51987622066 MinimalMusic-debug-apk
+
+          echo ""
+          echo "===== SIGNATURE CHECK COMPLETED ====="
