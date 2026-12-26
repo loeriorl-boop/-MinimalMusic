@@ -189,6 +189,7 @@ public class MainActivity extends Activity {
         transport.addView(lyrics,new LinearLayout.LayoutParams(0,-1,1));
         lyrics.setOnClickListener(v -> showCurrentLyrics());
         Button like=new Button(this); like.setText("喜欢"); transport.addView(like,new LinearLayout.LayoutParams(0,-1,1)); like.setOnClickListener(v -> toggleLikeCurrent());
+        Button postComment=new Button(this); postComment.setText("发评论"); transport.addView(postComment,new LinearLayout.LayoutParams(0,-1,1)); postComment.setOnClickListener(v -> postCurrentComment());
         Button comments=new Button(this); comments.setText("评论");
         transport.addView(comments,new LinearLayout.LayoutParams(0,-1,1));
         comments.setOnClickListener(v -> showCurrentComments());
@@ -599,6 +600,22 @@ public class MainActivity extends Activity {
             else text.append(lyricLines.get(i)).append("\\n\\n");
         }
         lyricDisplay.setText(text.toString());
+    }
+    void postCurrentComment(){
+        long id=queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;
+        if(id<=0){playbackState.setText("请先播放一首歌曲");return;}
+        EditText input=new EditText(this);input.setMinLines(2);input.setHint("写下你的评论");
+        new android.app.AlertDialog.Builder(this).setTitle("发表评论").setView(input)
+            .setPositiveButton("发送",(d,w)->{
+                String content=input.getText().toString().trim();if(content.isEmpty())return;
+                playbackState.setText("正在发送评论…");
+                io.execute(()->{try{
+                    JSONObject result=get(apiBase+"/comment?t=1&type=0&id="+id+"&content="+URLEncoder.encode(content,"UTF-8"));
+                    boolean ok=result.optInt("code",0)==200;
+                    runOnUiThread(()->playbackState.setText(ok?"评论已提交":"评论未发送："+result.optString("message","接口拒绝")));
+                }catch(Exception e){runOnUiThread(()->playbackState.setText("发表评论失败"));}
+                });
+            }).setNegativeButton("取消",null).show();
     }
     void showCurrentComments() {
         long id=queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;
