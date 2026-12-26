@@ -185,6 +185,17 @@ public class MainActivity extends Activity {
         Button repeat=new Button(this); repeat.setText("循环");
         transport.addView(repeat,new LinearLayout.LayoutParams(0,-1,1));
         repeat.setOnClickListener(v -> cycleRepeat());
+        Button shuffle=new Button(this); shuffle.setText("随机：关");
+        transport.addView(shuffle,new LinearLayout.LayoutParams(0,-1,1));
+        shuffle.setOnClickListener(v -> {
+            boolean enabled=player!=null && player.getShuffleModeEnabled();
+            if(player!=null)player.setShuffleModeEnabled(!enabled);
+            shuffle.setText(!enabled?"随机：开":"随机：关");
+            playbackState.setText(!enabled?"随机播放已开启":"随机播放已关闭");
+        });
+        Button more=new Button(this);more.setText("更多");
+        transport.addView(more,new LinearLayout.LayoutParams(0,-1,1));
+        more.setOnClickListener(v -> showSongMore());
         Button lyrics=new Button(this); lyrics.setText("歌词");
         transport.addView(lyrics,new LinearLayout.LayoutParams(0,-1,1));
         lyrics.setOnClickListener(v -> showCurrentLyrics());
@@ -556,6 +567,83 @@ public class MainActivity extends Activity {
     void playQueueStep(int delta){if(queueIds.isEmpty()){playbackState.setText("播放队列为空");return;}queueIndex=(queueIndex+delta+queueIds.size())%queueIds.size();playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));}
     void cycleRepeat(){repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ALL:repeatMode==Player.REPEAT_MODE_ALL?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF;if(player!=null)player.setRepeatMode(repeatMode);playbackState.setText(repeatMode==Player.REPEAT_MODE_OFF?"循环：关闭":repeatMode==Player.REPEAT_MODE_ALL?"循环：列表":"循环：单曲");}
     void showQueue(){if(queueNames.isEmpty()){playbackState.setText("播放队列为空");return;}new android.app.AlertDialog.Builder(this).setTitle("播放队列").setItems(queueNames.toArray(new String[0]),(d,w)->{queueIndex=w;playSong(queueIds.get(w),queueNames.get(w),queueArtists.get(w),queueArts.get(w));}).setNegativeButton("关闭",null).show();}
+    void showSongMore(){
+        new android.app.AlertDialog.Builder(this).setTitle("当前歌曲")
+            .setItems(new String[]{"歌曲百科","专辑信息","播放相似歌曲"},(d,w)->{
+                if(w==0)showSongEncyclopedia();
+                else if(w==1)showCurrentAlbum();
+                else playSimilarSongs();
+            }).setNegativeButton("关闭",null).show();
+    }
+    long currentSongId(){return queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;}
+    void showSongEncyclopedia(){
+        long id=currentSongId();if(id<=0){playbackState.setText("请先播放一首歌曲");return;}
+        playbackState.setText("正在获取歌曲百科…");
+        io.execute(()->{try{
+            JSONObject detail=get(apiBase+"/song/detail?ids="+id);
+            JSONArray songs=detail.optJSONArray("songs");JSONObject song=songs==null?null:songs.optJSONObject(0);
+            if(song==null)throw new Exception("missing song");
+            String name=song.optString("name","");StringBuilder body=new StringBuilder();
+            body.append("歌曲：").append(name).append("\\n");
+            JSONArray artists=song.optJSONArray("ar");
+            if(artists!=null)for(int i=0;i<artists.length();i++){JSONObject a=artists.optJSONObject(i);if(a!=null)body.append("歌手：").append(a.optString("name","")).append("\\n");}
+            JSONObject album=song.optJSONObject("al");
+            if(album!=null)body.append("专辑：").append(album.optString("name","")).append("\\n");
+            body.append("歌曲 ID：").append(id);
+            runOnUiThread(()->new android.app.AlertDialog.Builder(this).setTitle("歌曲百科").setMessage(body.toString()).setPositiveButton("关闭",null).show());
+        }catch(Exception e){runOnUiThread(()->playbackState.setText("歌曲百科暂不可用"));}});
+    }
+    void showCurrentAlbum(){
+        long id=currentSongId();if(id<=0){playbackState.setText("请先播放一首歌曲");return;}
+        playbackState.setText("正在读取专辑信息…");
+        io.execute(()->{try{
+            JSONObject detail=get(apiBase+"/song/detail?ids="+id);
+            JSONArray songs=detail.optJSONArray("songs");JSONObject song=songs==null?null:songs.optJSONObject(0);
+            JSONObject album=song==null?null:song.optJSONObject("al");
+            long albumId=album==null?0:album.optLong("id");
+            if(albumId<=0)throw new Exception("album unavailable");
+            JSONObject response=get(apiBase+"/album?id="+albumId);
+            JSONObject data=response.optJSONObject("album");
+            if(data==null)throw new Exception("album missing");
+            StringBuilder body=new StringBuilder(data.optString("name","")).append("\\n");
+            JSONObject artist=data.optJSONObject("artist");
+            if(artist!=null)body.append("歌手：").append(artist.optString("name","")).append("\\n");
+            body.append("发行时间：").append(data.optLong("publishTime")>0?new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.getDefault()).format(new java.util.Date(data.optLong("publishTime"))):"未知").append("\\n");
+            body.append("简介：").append(data.optString("description","暂无简介"));
+            JSONArray tracks=data.optJSONArray("songs");
+            final JSONArray list=tracks;
+            runOnUiThread(()->{
+                android.app.AlertDialog.Builder dialog=new android.app.AlertDialog.Builder(this).setTitle("专辑信息").setMessage(body.toString()).setPositiveButton("关闭",null);
+                if(list!=null&&list.length()>0)dialog.setNeutralButton("播放专辑曲目",(x,y)->playAlbumTracks(list));
+                dialog.show();
+            });
+        }catch(Exception e){runOnUiThread(()->playbackState.setText("专辑信息暂不可用"));}});
+    }
+    void playAlbumTracks(JSONArray tracks){
+        queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();
+        for(int i=0;i<tracks.length();i++){
+            JSONObject song=tracks.optJSONObject(i);if(song==null)continue;
+            long id=song.optLong("id");if(id<=0)continue;
+            queueIds.add(id);queueNames.add(song.optString("name","歌曲"));
+            JSONArray ar=song.optJSONArray("ar");String artist="";
+            if(ar!=null)for(int j=0;j<ar.length();j++){JSONObject a=ar.optJSONObject(j);if(a!=null){if(!artist.isEmpty())artist+=" / ";artist+=a.optString("name","");}}
+            queueArtists.add(artist);JSONObject al=song.optJSONObject("al");queueArts.add(al==null?"":al.optString("picUrl",""));
+        }
+        if(!queueIds.isEmpty()){queueIndex=0;playQueueStep(0);}
+    }
+    void playSimilarSongs(){
+        long id=currentSongId();if(id<=0){playbackState.setText("请先播放一首歌曲");return;}
+        playbackState.setText("正在寻找相似歌曲…");
+        io.execute(()->{try{
+            JSONObject response=get(apiBase+"/simi/song?id="+id+"&limit=30");
+            JSONArray songs=response.optJSONArray("songs");
+            if(songs==null||songs.length()==0)throw new Exception("no similar songs");
+            runOnUiThread(()->{
+                setSearchQueue(songs,0);
+                playbackState.setText("已载入 "+songs.length()+" 首相似歌曲");
+            });
+        }catch(Exception e){runOnUiThread(()->playbackState.setText("暂无相似歌曲或接口暂不可用"));}});
+    }
     void showCurrentLyrics() {
         long id=queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;
         if(id<=0){playbackState.setText("请先播放一首歌曲");return;}
