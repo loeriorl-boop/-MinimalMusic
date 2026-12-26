@@ -10,38 +10,26 @@ jobs:
 inspect:
 runs-on: ubuntu-latest
 steps:
-- name: Checkout repository
-uses: actions/checkout@v4
+- uses: actions/checkout@v4
 
-  - name: Inspect source ZIP
-    shell: bash
+  - name: Check ZIP
     run: |
-      set -e
-      ZIP="MinimalMusic-Android-source.zip"
-      if [ ! -f "$ZIP" ]; then
-        echo "ERROR: Source ZIP not found"
-        exit 1
-      fi
-      echo "===== ZIP CONTENTS ====="
-      unzip -l "$ZIP" | head -80
+      echo "Checking source ZIP"
+      ls -lh MinimalMusic-Android-source.zip
+      echo "ZIP CONTENTS"
+      unzip -l MinimalMusic-Android-source.zip | head -60
+  - name: Extract ZIP
+    run: |
       mkdir -p source
-      unzip -q "$ZIP" -d source
-      echo "===== GRADLE FILES ====="
-      find source -type f \( \
-        -name "gradlew" -o \
-        -name "settings.gradle" -o \
-        -name "settings.gradle.kts" -o \
-        -name "build.gradle" -o \
-        -name "build.gradle.kts" \
-      \) -print
-      echo "===== APPLICATION CONFIGURATION ====="
-      grep -R -n -E \
-        'applicationId|namespace|compileSdk|minSdk|targetSdk' \
-        source --include="*.gradle" \
-        --include="*.gradle.kts" \
-        | head -80 || true
-  - name: Upload source inspection
-    uses: actions/upload-artifact@v4
+      unzip -q MinimalMusic-Android-source.zip -d source
+  - name: Find Gradle files
+    run: |
+      find source -type f -name "gradlew" -print
+      find source -type f -name "build.gradle" -print
+      find source -type f -name "settings.gradle" -print
+      find source -type f -name "build.gradle.kts" -print
+      find source -type f -name "settings.gradle.kts" -print
+  - uses: actions/upload-artifact@v4
     with:
       name: Android-Source-Inspection
       path: source/
