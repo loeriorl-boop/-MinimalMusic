@@ -147,6 +147,15 @@ public class MainActivity extends Activity {
         Button podcasts=new Button(this); podcasts.setText("播客");
         actions.addView(podcasts,new LinearLayout.LayoutParams(0,-1,1));
         podcasts.setOnClickListener(v -> searchPodcasts());
+        HorizontalScrollView navScroll=new HorizontalScrollView(this);
+        navScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout nav=new LinearLayout(this); nav.setOrientation(LinearLayout.HORIZONTAL); navScroll.addView(nav);
+        String[][] pages={{"每日推荐","/recommend/songs"},{"推荐歌单","/recommend/resource"},{"我的歌单","/user/playlist"},{"我喜欢的","/likelist"},{"听歌排行","/user/record"},{"排行榜","/toplist"},{"私人 FM","/personal_fm"},{"新专辑","/top/album?limit=30"},{"热门歌手","/top/artists?limit=30"}};
+        for(String[] page:pages) {
+            Button b=new Button(this); b.setText(page[0]); nav.addView(b,new LinearLayout.LayoutParams(-2,dp(40)));
+            b.setOnClickListener(v -> loadLibrary(page[0],page[1]));
+        }
+        p=new LinearLayout.LayoutParams(-1,dp(42)); p.topMargin=dp(3); appPanel.addView(navScroll,p);
         ScrollView scroll=new ScrollView(this);
         results=new LinearLayout(this); results.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(results);
@@ -309,6 +318,89 @@ public class MainActivity extends Activity {
                     playbackState.setText("播客："+radioName+" · 选择节目播放");
                 });
             } catch(Exception e) { runOnUiThread(() -> playbackState.setText("读取播客节目失败")); }
+        });
+    }
+    void loadLibrary(String label,String endpoint) {
+        String path=endpoint;
+        if(endpoint.equals("/user/playlist") || endpoint.equals("/likelist") || endpoint.equals("/user/record")) {
+            try {
+                JSONObject account=get(apiBase+"/user/account");
+                JSONObject profile=account.optJSONObject("profile");
+                long uid=profile==null?0:profile.optLong("userId",0);
+                if(uid<=0) { playbackState.setText("无法读取账号信息"); return; }
+                if(endpoint.equals("/user/playlist")) path+="?uid="+uid+"&limit=100";
+                if(endpoint.equals("/likelist")) path+="?uid="+uid;
+                if(endpoint.equals("/user/record")) path+="?uid="+uid+"&type=1";
+            } catch(Exception e) { playbackState.setText("账号信息读取失败"); return; }
+        }
+        playbackState.setText("正在加载"+label+"…"); results.removeAllViews();
+        final String requestPath=path;
+        io.execute(() -> {
+            try {
+                JSONObject response=get(apiBase+requestPath);
+                JSONArray array=null;
+                String[] keys={"dailySongs","recommend","playlists","songs","list","records","artists","albums","data"};
+                for(String key:keys) {
+                    Object value=response.opt(key);
+                    if(value instanceof JSONArray) { array=(JSONArray)value; break; }
+                    if(value instanceof JSONObject) {
+                        JSONObject nested=(JSONObject)value;
+                        for(String inner:keys) { JSONArray a=nested.optJSONArray(inner); if(a!=null){array=a;break;} }
+                    }
+                    if(array!=null) break;
+                }
+                final JSONArray items=array;
+                runOnUiThread(() -> {
+                    results.removeAllViews();
+                    if(items==null || items.length()==0) { playbackState.setText(label+"暂无内容或接口暂不可用"); return; }
+                    for(int i=0;i<items.length();i++) {
+                        JSONObject item=items.optJSONObject(i); if(item==null) continue;
+                        JSONObject nested=item.optJSONObject("song"); if(nested!=null)item=nested;
+                        long id=item.optLong("id",item.optLong("resourceId",0));
+                        String name=item.optString("name",item.optString("title","未命名"));
+                        JSONArray artists=item.optJSONArray("ar"); if(artists==null)artists=item.optJSONArray("artists");
+                        String singer="";
+                        if(artists!=null) for(int j=0;j<artists.length();j++){JSONObject a=artists.optJSONObject(j);if(a!=null){if(!singer.isEmpty())singer+=" / ";singer+=a.optString("name","");}}
+                        JSONObject album=item.optJSONObject("al");if(album==null)album=item.optJSONObject("album");
+                        String art=album==null?item.optString("picUrl",""):album.optString("picUrl","");
+                        final long sid=id; final String sn=name; final String ss=singer; final String sa=art;
+                        TextView row=label(name+(singer.isEmpty()?"":"  ·  "+singer),14,0xff20334b);
+                        row.setPadding(dp(5),dp(8),dp(5),dp(8));row.setFocusable(true);
+                        row.setOnClickListener(v -> {
+                            if(sid<=0){playbackState.setText("此项目暂不能打开");return;}
+                            if(endpoint.equals("/recommend/resource") || endpoint.equals("/user/playlist") || endpoint.equals("/toplist")) loadPlaylist(sid,sn);
+                            else playSong(sid,sn,ss,sa);
+                        });
+                        results.addView(row,new LinearLayout.LayoutParams(-1,-2));
+                    }
+                    playbackState.setText(label+" · "+items.length()+" 项");
+                });
+            } catch(Exception e) { runOnUiThread(() -> playbackState.setText(label+"加载失败：接口不可用")); }
+        });
+    }
+    void loadPlaylist(long id,String name) {
+        playbackState.setText("正在打开歌单："+name); results.removeAllViews();
+        io.execute(() -> {
+            try {
+                JSONObject response=get(apiBase+"/playlist/track/all?id="+id+"&limit=100");
+                JSONArray songs=response.optJSONArray("songs");
+                final JSONArray list=songs;
+                runOnUiThread(() -> {
+                    results.removeAllViews();
+                    if(list==null || list.length()==0){playbackState.setText("歌单暂无歌曲");return;}
+                    for(int i=0;i<list.length();i++){
+                        JSONObject song=list.optJSONObject(i);if(song==null)continue;
+                        long sid=song.optLong("id");String sn=song.optString("name","歌曲");
+                        JSONArray ar=song.optJSONArray("ar");String singer="";
+                        if(ar!=null)for(int j=0;j<ar.length();j++){JSONObject a=ar.optJSONObject(j);if(a!=null){if(!singer.isEmpty())singer+=" / ";singer+=a.optString("name","");}}
+                        JSONObject al=song.optJSONObject("al");String art=al==null?"":al.optString("picUrl","");
+                        final String ss=singer;
+                        TextView row=label(sn+"  ·  "+singer,14,0xff20334b);row.setPadding(dp(4),dp(8),dp(4),dp(8));
+                        row.setOnClickListener(v -> playSong(sid,sn,ss,art));results.addView(row);
+                    }
+                    playbackState.setText(name+" · "+list.length()+" 首");
+                });
+            } catch(Exception e){runOnUiThread(() -> playbackState.setText("歌单读取失败"));}
         });
     }
     void playSong(long id,String name,String singer,String artUrl) {
