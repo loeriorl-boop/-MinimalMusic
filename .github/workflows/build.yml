@@ -27,8 +27,16 @@ jobs:
         with:
           gradle-version: '8.9'
           arguments: assembleDebug --stacktrace
-      - name: Verify APK
-        run: test -s app/build/outputs/apk/debug/app-debug.apk
+      - name: Verify APK signatures for Android 7.1
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs --min-sdk-version 23 "$APK" | tee signature-check.txt
+          grep -q 'Verified using v1 scheme (JAR signing): true' signature-check.txt
+          grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' signature-check.txt
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
