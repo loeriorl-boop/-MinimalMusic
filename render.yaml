@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: minimalmusic-netease-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /
+    autoDeploy: true
