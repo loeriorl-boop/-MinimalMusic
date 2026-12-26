@@ -156,6 +156,7 @@ public class MainActivity extends Activity {
         Button search=new Button(this); search.setText("搜索歌曲");
         actions.addView(search,new LinearLayout.LayoutParams(0,-1,1));
         search.setOnClickListener(v -> searchSongs());
+        Button mvSearch=new Button(this); mvSearch.setText("搜索 MV"); actions.addView(mvSearch,new LinearLayout.LayoutParams(0,-1,1)); mvSearch.setOnClickListener(v -> searchMvs());
         Button podcasts=new Button(this); podcasts.setText("播客");
         actions.addView(podcasts,new LinearLayout.LayoutParams(0,-1,1));
         podcasts.setOnClickListener(v -> searchPodcasts());
@@ -300,6 +301,46 @@ public class MainActivity extends Activity {
                 });
             } catch(Exception e) { runOnUiThread(() -> playbackState.setText("搜索失败：检查 API 服务")); }
         });
+    }
+    void searchMvs(){
+        String keyword=searchInput.getText().toString().trim();
+        if(keyword.isEmpty()){playbackState.setText("请输入 MV 关键词");return;}
+        playbackState.setText("正在搜索 MV…");results.removeAllViews();
+        io.execute(()->{try{
+            JSONObject response=get(apiBase+"/search?keywords="+URLEncoder.encode(keyword,"UTF-8")+"&type=1004&limit=20");
+            JSONObject result=response.optJSONObject("result");
+            JSONArray mvs=result==null?new JSONArray():result.optJSONArray("mvs");
+            runOnUiThread(()->{
+                results.removeAllViews();
+                if(mvs==null||mvs.length()==0){playbackState.setText("没有找到 MV");return;}
+                for(int i=0;i<mvs.length();i++){
+                    JSONObject mv=mvs.optJSONObject(i);if(mv==null)continue;
+                    long id=mv.optLong("id");String name=mv.optString("name","MV");
+                    String artistName=mv.optString("artistName","");
+                    TextView row=label(name+"  ·  "+artistName,14,0xff20334b);
+                    row.setPadding(dp(5),dp(9),dp(5),dp(9));
+                    row.setOnClickListener(v->playMv(id,name,artistName));
+                    results.addView(row,new LinearLayout.LayoutParams(-1,-2));
+                }
+                playbackState.setText("找到 "+mvs.length()+" 个 MV，选择播放");
+            });
+        }catch(Exception e){runOnUiThread(()->playbackState.setText("MV 搜索失败"));}});
+    }
+    void playMv(long id,String name,String artistName){
+        if(id<=0)return;playbackState.setText("正在获取 MV 地址…");
+        io.execute(()->{try{
+            JSONObject response=get(apiBase+"/mv/url?id="+id+"&r=1080");
+            JSONObject data=response.optJSONObject("data");
+            String url=data==null?"":data.optString("url","");
+            if(url.isEmpty()){runOnUiThread(()->playbackState.setText("MV 暂不可播放或无版权地址"));return;}
+            runOnUiThread(()->{
+                try{
+                    if(player==null)player=new ExoPlayer.Builder(this).build();
+                    player.setMediaItem(MediaItem.fromUri(url));player.prepare();player.play();
+                    title.setText(name);artist.setText(artistName+" · MV");playbackState.setText("正在播放 MV");
+                }catch(Exception e){playbackState.setText("MV 播放器初始化失败");}
+            });
+        }catch(Exception e){runOnUiThread(()->playbackState.setText("MV 地址暂不可用"));}});
     }
     void searchPodcasts() {
         String base=apiBase;
