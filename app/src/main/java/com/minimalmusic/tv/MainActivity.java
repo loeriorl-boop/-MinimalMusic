@@ -2,6 +2,8 @@ package com.minimalmusic.tv;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.view.*;
@@ -29,6 +31,17 @@ public class MainActivity extends Activity {
     private ExoPlayer player;
     private String apiBase = "https://minimalmusic-netease-api.onrender.com";
     private TextView playbackState;
+    private ProgressBar playbackProgress;
+    private final Handler progressHandler = new Handler(Looper.getMainLooper());
+    private final Runnable progressUpdater = new Runnable() {
+        @Override public void run() {
+            if (player != null && player.getDuration() > 0) {
+                int value = (int)(1000L * Math.max(0, player.getCurrentPosition()) / player.getDuration());
+                playbackProgress.setProgress(Math.min(1000, value));
+            } else if (playbackProgress != null) playbackProgress.setProgress(0);
+            progressHandler.postDelayed(this, 500);
+        }
+    };
     private String qrKey = "";
     private ScheduledExecutorService poller;
     private int panelColor = 0xff596477;
@@ -86,6 +99,17 @@ public class MainActivity extends Activity {
         Button podcasts=new Button(this); podcasts.setText("搜索播客"); p=new LinearLayout.LayoutParams(-2,dp(44)); right.addView(podcasts,p);
         podcasts.setOnClickListener(v -> searchPodcasts());
         playbackState=label("尚未播放",12,0xff888783); p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(8); right.addView(playbackState,p);
+        playbackProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        playbackProgress.setMax(1000);
+        android.graphics.drawable.ClipDrawable orangeTrack = new android.graphics.drawable.ClipDrawable(bg(0xffc78354, 2), Gravity.LEFT, android.graphics.drawable.ClipDrawable.HORIZONTAL);
+        android.graphics.drawable.LayerDrawable track = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{bg(0xffe6ded2, 2), orangeTrack});
+        track.setId(0, android.R.id.background);
+        track.setId(1, android.R.id.progress);
+        playbackProgress.setProgressDrawable(track);
+        playbackProgress.setIndeterminate(false);
+        playbackProgress.setPadding(0,0,0,0);
+        p=new LinearLayout.LayoutParams(-1,dp(3)); p.topMargin=dp(10); right.addView(playbackProgress,p);
+        progressHandler.post(progressUpdater);
         results=new LinearLayout(this); results.setOrientation(LinearLayout.VERTICAL);
         ScrollView scroll=new ScrollView(this); scroll.addView(results);
         p=new LinearLayout.LayoutParams(-1,0,1); p.topMargin=dp(6); right.addView(scroll,p);
@@ -225,6 +249,7 @@ public class MainActivity extends Activity {
                     try {
                         if(player==null) player=new ExoPlayer.Builder(this).build();
                         player.setMediaItem(MediaItem.fromUri(url)); player.prepare(); player.play();
+                        playbackProgress.setProgress(0);
                         title.setText(name); artist.setText(singer); playbackState.setText("正在播放 · "+name);
                         if(artUrl!=null && artUrl.startsWith("http")) loadArtwork(artUrl);
                     } catch(Exception e) { playbackState.setText("播放器初始化失败"); }
@@ -290,7 +315,7 @@ public class MainActivity extends Activity {
             return new JSONObject(new String(out.toByteArray(),"UTF-8"));
         } finally { c.disconnect(); }
     }
-    @Override protected void onDestroy() { super.onDestroy(); io.shutdownNow(); if(poller!=null)poller.shutdownNow(); if(player!=null)player.release(); }
+    @Override protected void onDestroy() { progressHandler.removeCallbacks(progressUpdater); super.onDestroy(); io.shutdownNow(); if(poller!=null)poller.shutdownNow(); if(player!=null)player.release(); }
     static class ValueAnimatorCompat {
         static void animate(Context c, View v, int from, int to) {
             android.animation.ValueAnimator a=android.animation.ValueAnimator.ofObject(new android.animation.ArgbEvaluator(),from,to);
