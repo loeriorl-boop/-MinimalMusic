@@ -1,5 +1,5 @@
 ```yaml
-name: MinimalMusic Android 7.1 Build
+name: MinimalMusic Android APK
 
 on:
   workflow_dispatch:
@@ -18,19 +18,71 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check YAML
-        run: |
-          echo "YAML workflow loaded successfully"
-          echo "Repository: $GITHUB_REPOSITORY"
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Confirm environment
+      - name: Create Android project
+        shell: bash
         run: |
-          java -version
-          echo "BUILD SUCCESS"
-```
+          mkdir -p app/src/main/java/com/minimalmusic/tv
+          mkdir -p app/src/main/res/values
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "MinimalMusic"
+          include(":app")
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.minimalmusic.tv'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.minimalmusic.tv'
+                  minSdk 23
+                  targetSdk 28
+                  versionCode 5
+                  versionName '1.4'
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas
