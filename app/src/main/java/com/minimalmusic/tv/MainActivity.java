@@ -27,7 +27,7 @@ public class MainActivity extends Activity {
     private EditText serverInput, searchInput;
     private LinearLayout results;
     private ExoPlayer player;
-    private String apiBase = "";
+    private String apiBase = "https://minimalmusic-netease-api.onrender.com";
     private TextView playbackState;
     private String qrKey = "";
     private ScheduledExecutorService poller;
@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
         Button toggle=new Button(this); toggle.setText("播放 / 暂停"); right.addView(toggle,new LinearLayout.LayoutParams(-2,dp(44)));
         toggle.setOnClickListener(v -> { if(player!=null) { if(player.isPlaying()) player.pause(); else player.play(); } });
         apiBase=serverInput.getText().toString().trim();
-        serverInput.setText(getSharedPreferences("netease_session",MODE_PRIVATE).getString("api_base",""));
+        serverInput.setText(getSharedPreferences("netease_session",MODE_PRIVATE).getString("api_base","https://minimalmusic-netease-api.onrender.com"));
     }
     Bitmap sampleCover() {
         Bitmap b=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888); Canvas c=new Canvas(b);
