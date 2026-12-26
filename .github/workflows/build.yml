@@ -1,4 +1,4 @@
-name: Recover Old Working APK
+name: Inspect Old Working APK
 
 on: push
 
@@ -7,29 +7,40 @@ permissions:
   actions: read
 
 jobs:
-  recover:
+  inspect:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download matching old APK
+      - name: Download old APK
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          mkdir -p recovered-apk
+          mkdir -p old-apk
 
           gh run download 52002742692 \
             --repo "$GH_REPO" \
             --name MinimalMusic-test-apk \
-            --dir recovered-apk
+            --dir old-apk
 
-          echo "===== RECOVERED APK ====="
-          find recovered-apk -type f
+      - name: Inspect APK information
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y aapt apksigner
 
-      - name: Upload recovered APK
+          APK=$(find old-apk -name "*.apk" | head -1)
+
+          echo "===== APPLICATION INFORMATION ====="
+          aapt dump badging "$APK" | head -15
+
+          echo "===== SIGNATURE INFORMATION ====="
+          apksigner verify --print-certs "$APK"
+
+          echo "===== INSPECTION COMPLETE ====="
+
+      - name: Save inspection report
         uses: actions/upload-artifact@v4
         with:
-          name: MinimalMusic-old-working-apk
-          path: recovered-apk/*.apk
-          if-no-files-found: error
+          name: Old-APK-Inspection
+          path: old-apk/*.apk
           retention-days: 90
