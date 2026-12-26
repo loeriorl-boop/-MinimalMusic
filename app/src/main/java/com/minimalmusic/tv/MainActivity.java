@@ -141,15 +141,17 @@ public class MainActivity extends Activity {
                         JSONArray ar=song.optJSONArray("artists"); String singer="";
                         if(ar!=null) for(int j=0;j<ar.length();j++) { if(j>0)singer+=" / "; singer+=ar.optJSONObject(j).optString("name",""); }
                         final long songId=id; final String songName=name; final String songArtist=singer;
+                        JSONObject album=song.optJSONObject("album");
+                        final String art=album==null?"":album.optString("picUrl","");
                         TextView item=label(name+"  ·  "+singer,15,0xff20334b); item.setPadding(dp(4),dp(10),dp(4),dp(10)); item.setFocusable(true);
-                        item.setOnClickListener(v -> playSong(songId,songName,songArtist)); results.addView(item,new LinearLayout.LayoutParams(-1,-2));
+                        item.setOnClickListener(v -> playSong(songId,songName,songArtist,art)); results.addView(item,new LinearLayout.LayoutParams(-1,-2));
                     }
                     playbackState.setText("找到 "+songs.length()+" 首歌曲，点击曲目播放");
                 });
             } catch(Exception e) { runOnUiThread(() -> playbackState.setText("搜索失败：检查 API 服务")); }
         });
     }
-    void playSong(long id,String name,String singer) {
+    void playSong(long id,String name,String singer,String artUrl) {
         if(id<=0) return; playbackState.setText("正在获取播放地址…");
         io.execute(() -> {
             try {
@@ -162,9 +164,22 @@ public class MainActivity extends Activity {
                         if(player==null) player=new ExoPlayer.Builder(this).build();
                         player.setMediaItem(MediaItem.fromUri(url)); player.prepare(); player.play();
                         title.setText(name); artist.setText(singer); playbackState.setText("正在播放 · "+name);
+                        if(artUrl!=null && artUrl.startsWith("http")) loadArtwork(artUrl);
                     } catch(Exception e) { playbackState.setText("播放器初始化失败"); }
                 });
             } catch(Exception e) { runOnUiThread(() -> playbackState.setText("获取播放地址失败")); }
+        });
+    }
+    void loadArtwork(String address) {
+        io.execute(() -> {
+            try {
+                HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
+                c.setConnectTimeout(10000); c.setReadTimeout(10000);
+                Bitmap b;
+                try(InputStream in=c.getInputStream()) { b=BitmapFactory.decodeStream(in); }
+                finally { c.disconnect(); }
+                if(b!=null) runOnUiThread(() -> { cover.setImageBitmap(b); extractColor(b); });
+            } catch(Exception ignored) { }
         });
     }
     void check(String base) {
@@ -189,6 +204,8 @@ public class MainActivity extends Activity {
     JSONObject get(String address) throws Exception {
         HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
         c.setConnectTimeout(10000); c.setReadTimeout(10000); c.setRequestMethod("GET");
+        String savedCookie=getSharedPreferences("netease_session",MODE_PRIVATE).getString("cookie","");
+        if(savedCookie.length()>0) c.setRequestProperty("Cookie",savedCookie);
         try(InputStream in=c.getInputStream(); ByteArrayOutputStream out=new ByteArrayOutputStream()) {
             byte[] buf=new byte[4096]; int n; while((n=in.read(buf))!=-1) out.write(buf,0,n);
             return new JSONObject(new String(out.toByteArray(),"UTF-8"));
