@@ -1,6 +1,10 @@
-name: Check Old APK Signature
+name: Search Old Signing Key
 
 on: push
+
+permissions:
+  contents: read
+  actions: read
 
 jobs:
   inspect:
@@ -8,46 +12,48 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
-      - name: Find previous successful build
+      - name: Search repository files
+        run: |
+          echo "===== KEY FILES IN REPOSITORY ====="
+          find . -type f \( \
+            -iname "*.jks" -o \
+            -iname "*.keystore" -o \
+            -iname "debug.keystore" \
+          \) -print
+
+          echo "===== KEY FILES IN GIT HISTORY ====="
+          git log --all --name-only --pretty=format: | \
+            grep -Ei '\.(jks|keystore)$|debug\.keystore$' | \
+            sort -u || true
+
+      - name: Search source ZIP
+        run: |
+          echo "===== KEY FILES INSIDE SOURCE ZIP ====="
+          if [ -f MinimalMusic-Android-source.zip ]; then
+            unzip -Z1 MinimalMusic-Android-source.zip | \
+              grep -Ei '\.(jks|keystore)$|debug\.keystore$' || true
+          else
+            echo "Source ZIP not found."
+          fi
+
+      - name: Search previous GitHub artifacts
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          CURRENT_RUN: ${{ github.run_id }}
         run: |
-          RUN_ID=$(gh api "repos/$GH_REPO/actions/runs?per_page=30" \
-            --jq ".workflow_runs[] | select(.conclusion == \"success\" and (.id | tostring) != \"$CURRENT_RUN\") | .id" \
-            | head -n 1)
+          echo "===== AVAILABLE ARTIFACTS ====="
+          gh api "repos/$GH_REPO/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | [.name, .workflow_run.id, .expired] | @tsv'
 
-          if [ -z "$RUN_ID" ]; then
-            echo "ERROR: No previous successful run found."
-            exit 1
-          fi
+          echo "===== POSSIBLE KEY ARTIFACTS ====="
+          gh api "repos/$GH_REPO/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.name | test("key|sign|jks|keystore"; "i")) | [.name, .workflow_run.id] | @tsv'
 
-          echo "Previous successful run: $RUN_ID"
-          echo "OLD_RUN_ID=$RUN_ID" >> "$GITHUB_ENV"
-
-      - name: Download previous APK artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Finish report
         run: |
-          gh run download "$OLD_RUN_ID" \
-            --name MinimalMusic-test-apk \
-            --dir old-apk
-
-          find old-apk -type f
-
-      - name: Inspect APK signature
-        run: |
-          APK=$(find old-apk -name "*.apk" | head -n 1)
-
-          if [ -z "$APK" ]; then
-            echo "ERROR: APK not found."
-            exit 1
-          fi
-
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" \
-            -name apksigner -type f | sort -V | tail -n 1)
-
-          "$APKSIGNER" verify --print-certs "$APK"
+          echo "===== SEARCH COMPLETED ====="
+          echo "Please send the complete search results."
