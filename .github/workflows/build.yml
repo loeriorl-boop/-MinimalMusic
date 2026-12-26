@@ -1,6 +1,6 @@
 name: Build Minimal Music Test APK
 
-‘on’:
+on:
 workflow_dispatch:
 push:
 branches:
@@ -12,10 +12,10 @@ contents: read
 jobs:
 build:
 runs-on: ubuntu-latest
-
 steps:
-  - name: Checkout repository
-    uses: actions/checkout@v4
+- name: Checkout repository
+uses: actions/checkout@v4
+
   - name: Set up JDK 17
     uses: actions/setup-java@v4
     with:
