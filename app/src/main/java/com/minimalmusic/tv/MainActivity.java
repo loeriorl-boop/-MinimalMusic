@@ -13,6 +13,10 @@ import java.net.*;
 import java.io.*;
 import java.util.concurrent.*;
 import android.util.Base64;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.Player;
+import org.json.JSONArray;
 
 public class MainActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -20,7 +24,11 @@ public class MainActivity extends Activity {
     private FrameLayout left, coverFrame;
     private ImageView cover, qr;
     private TextView status, title, artist;
-    private EditText serverInput;
+    private EditText serverInput, searchInput;
+    private LinearLayout results;
+    private ExoPlayer player;
+    private String apiBase = "";
+    private TextView playbackState;
     private String qrKey = "";
     private ScheduledExecutorService poller;
     private int panelColor = 0xff596477;
@@ -65,6 +73,19 @@ public class MainActivity extends Activity {
         status=label("填写 API 地址后生成真实二维码",13,0xffc78354); p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(8); right.addView(status,p);
         Button start=new Button(this); start.setText("获取登录二维码"); p=new LinearLayout.LayoutParams(-2,dp(48)); p.topMargin=dp(8); right.addView(start,p);
         start.setOnClickListener(v -> startLogin());
+
+        searchInput=new EditText(this); searchInput.setSingleLine(true); searchInput.setTextSize(15);
+        searchInput.setHint("搜索网易云歌曲"); p=new LinearLayout.LayoutParams(-1,dp(48)); p.topMargin=dp(18); right.addView(searchInput,p);
+        Button search=new Button(this); search.setText("搜索歌曲"); p=new LinearLayout.LayoutParams(-2,dp(44)); right.addView(search,p);
+        search.setOnClickListener(v -> searchSongs());
+        playbackState=label("尚未播放",12,0xff888783); p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(8); right.addView(playbackState,p);
+        results=new LinearLayout(this); results.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroll=new ScrollView(this); scroll.addView(results);
+        p=new LinearLayout.LayoutParams(-1,0,1); p.topMargin=dp(6); right.addView(scroll,p);
+        Button toggle=new Button(this); toggle.setText("播放 / 暂停"); right.addView(toggle,new LinearLayout.LayoutParams(-2,dp(44)));
+        toggle.setOnClickListener(v -> { if(player!=null) { if(player.isPlaying()) player.pause(); else player.play(); } });
+        apiBase=serverInput.getText().toString().trim();
+        serverInput.setText(getSharedPreferences("netease_session",MODE_PRIVATE).getString("api_base",""));
     }
     Bitmap sampleCover() {
         Bitmap b=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888); Canvas c=new Canvas(b);
@@ -82,6 +103,8 @@ public class MainActivity extends Activity {
     void startLogin() {
         String base=serverInput.getText().toString().trim().replaceAll("/+$","");
         if(!base.startsWith("https://")) { status.setText("请填写有效的 HTTPS API 地址"); return; }
+        apiBase=base;
+        getSharedPreferences("netease_session",MODE_PRIVATE).edit().putString("api_base",base).apply();
         status.setText("正在获取二维码…");
         io.execute(() -> {
             try {
@@ -97,6 +120,51 @@ public class MainActivity extends Activity {
                 poller=Executors.newSingleThreadScheduledExecutor();
                 poller.scheduleAtFixedRate(() -> check(base),3,3,TimeUnit.SECONDS);
             } catch(Exception e) { runOnUiThread(() -> status.setText("获取二维码失败：检查 API 地址和服务状态")); }
+        });
+    }
+    void searchSongs() {
+        String base=serverInput.getText().toString().trim().replaceAll("/+$","");
+        String keyword=searchInput.getText().toString().trim();
+        if(!base.startsWith("https://") || keyword.isEmpty()) { playbackState.setText("先填写 API 地址和歌曲名称"); return; }
+        apiBase=base; playbackState.setText("正在搜索…"); results.removeAllViews();
+        io.execute(() -> {
+            try {
+                JSONObject response=get(base+"/search?keywords="+URLEncoder.encode(keyword,"UTF-8")+"&type=1&limit=20");
+                JSONObject result=response.optJSONObject("result");
+                JSONArray songs=result==null?new JSONArray():result.optJSONArray("songs");
+                runOnUiThread(() -> {
+                    results.removeAllViews();
+                    if(songs==null || songs.length()==0) { playbackState.setText("没有找到歌曲"); return; }
+                    for(int i=0;i<songs.length();i++) {
+                        JSONObject song=songs.optJSONObject(i); if(song==null) continue;
+                        long id=song.optLong("id"); String name=song.optString("name","未知歌曲");
+                        JSONArray ar=song.optJSONArray("artists"); String singer="";
+                        if(ar!=null) for(int j=0;j<ar.length();j++) { if(j>0)singer+=" / "; singer+=ar.optJSONObject(j).optString("name",""); }
+                        final long songId=id; final String songName=name; final String songArtist=singer;
+                        TextView item=label(name+"  ·  "+singer,15,0xff20334b); item.setPadding(dp(4),dp(10),dp(4),dp(10)); item.setFocusable(true);
+                        item.setOnClickListener(v -> playSong(songId,songName,songArtist)); results.addView(item,new LinearLayout.LayoutParams(-1,-2));
+                    }
+                    playbackState.setText("找到 "+songs.length()+" 首歌曲，点击曲目播放");
+                });
+            } catch(Exception e) { runOnUiThread(() -> playbackState.setText("搜索失败：检查 API 服务")); }
+        });
+    }
+    void playSong(long id,String name,String singer) {
+        if(id<=0) return; playbackState.setText("正在获取播放地址…");
+        io.execute(() -> {
+            try {
+                JSONObject response=get(apiBase+"/song/url/v1?id="+id+"&level=standard");
+                JSONArray data=response.optJSONArray("data");
+                String url=data==null||data.length()==0?"":data.optJSONObject(0).optString("url","");
+                if(url.isEmpty()) { runOnUiThread(() -> playbackState.setText("歌曲暂不可播放（版权或接口限制）")); return; }
+                runOnUiThread(() -> {
+                    try {
+                        if(player==null) player=new ExoPlayer.Builder(this).build();
+                        player.setMediaItem(MediaItem.fromUri(url)); player.prepare(); player.play();
+                        title.setText(name); artist.setText(singer); playbackState.setText("正在播放 · "+name);
+                    } catch(Exception e) { playbackState.setText("播放器初始化失败"); }
+                });
+            } catch(Exception e) { runOnUiThread(() -> playbackState.setText("获取播放地址失败")); }
         });
     }
     void check(String base) {
@@ -125,7 +193,7 @@ public class MainActivity extends Activity {
             return new JSONObject(new String(out.toByteArray(),"UTF-8"));
         } finally { c.disconnect(); }
     }
-    @Override protected void onDestroy() { super.onDestroy(); io.shutdownNow(); if(poller!=null)poller.shutdownNow(); }
+    @Override protected void onDestroy() { super.onDestroy(); io.shutdownNow(); if(poller!=null)poller.shutdownNow(); if(player!=null)player.release(); }
     static class ValueAnimatorCompat {
         static void animate(Context c, View v, int from, int to) {
             android.animation.ValueAnimator a=android.animation.ValueAnimator.ofObject(new android.animation.ArgbEvaluator(),from,to);
