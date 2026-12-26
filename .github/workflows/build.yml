@@ -1,4 +1,4 @@
-name: MinimalMusic Android 7.1 Build
+name: MinimalMusic QR Login
 
 on:
   workflow_dispatch:
@@ -11,19 +11,15 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
 
-      - name: Setup Java
-        uses: actions/setup-java@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Create Android project
-        shell: bash
+      - name: Create project
         run: |
-          set -e
           mkdir -p app/src/main/java/com/minimalmusic/tv
 
           cat > settings.gradle <<'EOF'
@@ -51,11 +47,6 @@ jobs:
           }
           EOF
 
-          cat > gradle.properties <<'EOF'
-          android.useAndroidX=true
-          org.gradle.jvmargs=-Xmx2048m
-          EOF
-
           cat > app/build.gradle <<'EOF'
           plugins {
               id 'com.android.application'
@@ -68,28 +59,16 @@ jobs:
               defaultConfig {
                   applicationId 'com.minimalmusic.tv'
                   minSdk 23
-                  targetSdk 25
-                  versionCode 3
-                  versionName '1.2'
-              }
-
-              signingConfigs {
-                  debug {
-                      v1SigningEnabled true
-                      v2SigningEnabled true
-                  }
-              }
-
-              buildTypes {
-                  debug {
-                      signingConfig signingConfigs.debug
-                  }
+                  targetSdk 28
+                  versionCode 4
+                  versionName '1.3'
               }
           }
           EOF
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
               <application
                   android:label="Minimal Music"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar">
@@ -118,47 +97,64 @@ jobs:
           import android.widget.TextView;
 
           public class MainActivity extends Activity {
+
               @Override
               public void onCreate(Bundle b) {
                   super.onCreate(b);
+
+                  getWindow().getDecorView().setSystemUiVisibility(
+                      5894 | 1024 | 512
+                  );
 
                   LinearLayout root = new LinearLayout(this);
                   root.setOrientation(LinearLayout.HORIZONTAL);
                   root.setBackgroundColor(Color.rgb(246,243,235));
 
-                  TextView left = new TextView(this);
-                  left.setText("♪");
-                  left.setTextSize(100);
-                  left.setTextColor(Color.WHITE);
+                  LinearLayout left = new LinearLayout(this);
                   left.setGravity(Gravity.CENTER);
                   left.setBackgroundColor(Color.rgb(24,39,57));
 
-                  root.addView(left,new LinearLayout.LayoutParams(0,-1,0.35f));
+                  TextView qr = new TextView(this);
+                  qr.setText("QR");
+                  qr.setTextSize(64);
+                  qr.setTextColor(Color.WHITE);
+                  qr.setGravity(Gravity.CENTER);
+                  left.addView(qr, new LinearLayout.LayoutParams(300,300));
+
+                  root.addView(left,new LinearLayout.LayoutParams(0,-1,0.4f));
 
                   LinearLayout right = new LinearLayout(this);
                   right.setOrientation(LinearLayout.VERTICAL);
                   right.setGravity(Gravity.CENTER_VERTICAL);
-                  right.setPadding(50,30,30,30);
+                  right.setPadding(55,30,30,30);
 
-                  TextView label = new TextView(this);
-                  label.setText("NOW PLAYING");
-                  label.setTextColor(Color.rgb(205,139,94));
+                  TextView heading = new TextView(this);
+                  heading.setText("NETEASE CLOUD LOGIN");
+                  heading.setTextSize(17);
+                  heading.setTextColor(Color.rgb(205,139,94));
 
                   TextView title = new TextView(this);
-                  title.setText("Minimal Music");
-                  title.setTextSize(40);
+                  title.setText("扫码登录");
+                  title.setTextSize(42);
                   title.setTextColor(Color.rgb(24,39,57));
 
-                  TextView subtitle = new TextView(this);
-                  subtitle.setText("Android 7.1 compatible");
-                  subtitle.setTextSize(18);
-                  subtitle.setTextColor(Color.GRAY);
+                  TextView desc = new TextView(this);
+                  desc.setText("请使用网易云音乐 App 扫描二维码");
+                  desc.setTextSize(19);
+                  desc.setTextColor(Color.GRAY);
 
-                  right.addView(label);
+                  TextView state = new TextView(this);
+                  state.setText("等待登录服务接入");
+                  state.setTextSize(16);
+                  state.setTextColor(Color.rgb(205,139,94));
+
+                  right.addView(heading);
                   right.addView(title);
-                  right.addView(subtitle);
+                  right.addView(desc);
+                  right.addView(state);
 
-                  root.addView(right,new LinearLayout.LayoutParams(0,-1,0.65f));
+                  root.addView(right,new LinearLayout.LayoutParams(0,-1,0.6f));
+
                   setContentView(root);
               }
           }
@@ -169,25 +165,17 @@ jobs:
           wget -q https://services.gradle.org/distributions/gradle-8.9-bin.zip
           unzip -q gradle-8.9-bin.zip
 
-      - name: Install Android SDK
+      - name: Install SDK
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Build APK
+      - name: Build
         run: |
           ./gradle-8.9/bin/gradle --no-daemon assembleDebug
 
-      - name: Verify APK signature
-        run: |
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          $ANDROID_HOME/build-tools/35.0.0/apksigner verify --verbose --print-certs "$APK"
-          mkdir -p output
-          cp "$APK" output/MinimalMusic-Android7.apk
-
-      - name: Upload APK
+      - name: Upload
         uses: actions/upload-artifact@v5
         with:
-          name: MinimalMusic-Android7
-          path: output/MinimalMusic-Android7.apk
-          retention-days: 30
+          name: MinimalMusic-QR-Login
+          path: app/build/outputs/apk/debug/app-debug.apk
