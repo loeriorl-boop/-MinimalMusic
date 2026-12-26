@@ -10,8 +10,16 @@ android {
         applicationId 'com.minimalmusic.tv'
         minSdk 23
         targetSdk 28
-        versionCode 6
-        versionName '1.5'
+        versionCode 7
+        versionName '1.6'
+    }
+
+    // Explicitly retain the legacy JAR/v1 signature required by older
+    // Android installers (including Android 7.1), alongside APK Signature v2.
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
     }
 
     compileOptions {
@@ -19,7 +27,6 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
-
 
 dependencies {
     implementation 'androidx.media3:media3-exoplayer:1.5.1'
