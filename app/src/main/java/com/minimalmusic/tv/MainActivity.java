@@ -103,7 +103,16 @@ public class MainActivity extends Activity {
         try {
             JSONObject j=get(base+"/login/qr/check?key="+URLEncoder.encode(qrKey,"UTF-8")+"&timestamp="+System.currentTimeMillis());
             int code=j.optInt("code",0);
-            String msg=code==801?"等待扫码…":code==802?"已扫码，请在手机确认":code==803?"登录成功":code==800?"二维码已过期，请重新获取":"连接中…";
+            String msg=code==801?"等待扫码…":code==802?"已扫码，请在手机确认":code==803?"登录成功，会话已保存":code==800?"二维码已过期，请重新获取":"连接中…";
+            if(code==803) {
+                String cookie=j.optString("cookie","");
+                if(cookie.length()>0) {
+                    getSharedPreferences("netease_session",MODE_PRIVATE)
+                        .edit().putString("cookie",cookie).putLong("saved_at",System.currentTimeMillis()).apply();
+                } else {
+                    msg="扫码成功，但服务端没有返回会话数据";
+                }
+            }
             runOnUiThread(() -> status.setText(msg));
             if(code==803 || code==800) poller.shutdown();
         } catch(Exception e) { runOnUiThread(() -> status.setText("检查登录状态失败")); }
