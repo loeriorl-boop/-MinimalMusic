@@ -881,7 +881,7 @@ public class MainActivity extends Activity {
                                     else if(state==Player.STATE_ENDED) playbackState.setText("播放结束");
                                     else if(state==Player.STATE_IDLE) playbackState.setText("播放器待机");
                                 }
-                                @Override public void onPlayerError(androidx.media3.common.PlaybackException error) { playbackState.setText("播放失败："+error.errorCodeName); }
+                                @Override public void onPlayerError(androidx.media3.common.PlaybackException error) { playbackState.setText("播放失败："+androidx.media3.common.PlaybackException.getErrorCodeName(error.errorCode)); }
                                 @Override public void onIsPlayingChanged(boolean playing) { if(playbackState!=null) playbackState.setText(playing?"正在播放":"已暂停"); }
                             });
                         }
