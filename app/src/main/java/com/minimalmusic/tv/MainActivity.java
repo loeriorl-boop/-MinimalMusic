@@ -274,6 +274,15 @@ public class MainActivity extends Activity {
         int target=Color.rgb((int)(r/n),(int)(g/n),(int)(bl/n));
         left.setBackgroundColor(target);
         panelColor=target;
+        // Match the title to the sampled artwork while keeping it readable on ivory.
+        if(title!=null) {
+            int tr=Color.red(target), tg=Color.green(target), tb=Color.blue(target);
+            int titleColor=Color.rgb(
+                (int)(tr*0.52f+38*0.48f),
+                (int)(tg*0.52f+35*0.48f),
+                (int)(tb*0.52f+31*0.48f));
+            title.setTextColor(titleColor);
+        }
     }
     void startLogin() {
         String base=serverInput.getText().toString().trim().replaceAll("/+$","");
@@ -850,6 +859,7 @@ public class MainActivity extends Activity {
         if(appPanel!=null && loginPanel!=null && loginPanel.getVisibility()==View.GONE) appPanel.setVisibility(View.VISIBLE);
         if(right!=null) right.setFocusable(true);
         if(results!=null && results.getChildCount()>0) results.getChildAt(0).requestFocus();
+        else if(searchInput!=null) searchInput.requestFocus();
     }
     @Override public void onBackPressed() {
         if(immersivePlayback) { leaveImmersivePlayback(); return; }
@@ -881,7 +891,11 @@ public class MainActivity extends Activity {
                                     else if(state==Player.STATE_ENDED) playbackState.setText("播放结束");
                                     else if(state==Player.STATE_IDLE) playbackState.setText("播放器待机");
                                 }
-                                @Override public void onPlayerError(androidx.media3.common.PlaybackException error) { playbackState.setText("播放失败："+androidx.media3.common.PlaybackException.getErrorCodeName(error.errorCode)); }
+                                @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
+                                    leaveImmersivePlayback();
+                                    playbackState.setVisibility(View.VISIBLE);
+                                    playbackState.setText("播放失败："+androidx.media3.common.PlaybackException.getErrorCodeName(error.errorCode));
+                                }
                                 @Override public void onIsPlayingChanged(boolean playing) { if(playbackState!=null) playbackState.setText(playing?"正在播放":"已暂停"); }
                             });
                         }
