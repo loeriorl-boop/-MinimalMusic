@@ -948,9 +948,6 @@ public class MainActivity extends Activity {
             runOnUiThread(()->new android.app.AlertDialog.Builder(this).setTitle("歌曲百科").setMessage(body.toString()).setPositiveButton("关闭",null).show());
         }catch(Exception e){runOnUiThread(()->playbackState.setText("歌曲百科暂不可用"));}});
     }
-    void openCurrentAlbumPage(){
-        openCurrentAlbumPageLegacy();
-    }
     void openNeteasePage(String deepLink,String webLink){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(deepLink)));}
         catch(Exception e){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(webLink)));}catch(Exception ignored){playbackState.setText("无法打开网易云音乐页面");}}
