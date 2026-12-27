@@ -141,6 +141,10 @@ public class MainActivity extends Activity {
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);right.addView(artist,p);
         albumInfo=label("",12,0xffaaa7a0);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(4);right.addView(albumInfo,p);
+        artist.setFocusable(true); artist.setClickable(true);
+        albumInfo.setFocusable(true); albumInfo.setClickable(true);
+        artist.setOnClickListener(v->openCurrentArtist());
+        albumInfo.setOnClickListener(v->openCurrentAlbumPage());
         playbackState=label("尚未播放",12,0xff898781);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(12);right.addView(playbackState,p);
         playbackProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
@@ -716,6 +720,48 @@ public class MainActivity extends Activity {
             body.append("歌曲 ID：").append(id);
             runOnUiThread(()->new android.app.AlertDialog.Builder(this).setTitle("歌曲百科").setMessage(body.toString()).setPositiveButton("关闭",null).show());
         }catch(Exception e){runOnUiThread(()->playbackState.setText("歌曲百科暂不可用"));}});
+    }
+    void openCurrentAlbumPage(){
+        long id=currentSongId();if(id<=0)return;
+        playbackState.setText("正在打开专辑…");
+        io.execute(()->{try{
+            JSONObject detail=get(apiBase+"/song/detail?ids="+id);
+            JSONArray songs=detail.optJSONArray("songs");
+            JSONObject song=songs==null?null:songs.optJSONObject(0);
+            JSONObject al=song==null?null:song.optJSONObject("al");
+            long albumId=al==null?0:al.optLong("id");
+            if(albumId<=0)throw new Exception("album missing");
+            JSONObject response=get(apiBase+"/album?id="+albumId);
+            JSONObject album=response.optJSONObject("album");
+            JSONArray tracks=album==null?null:album.optJSONArray("songs");
+            String name=album==null?"专辑":album.optString("name","专辑");
+            runOnUiThread(()->{
+                String[] labels=new String[tracks==null?0:tracks.length()];
+                for(int i=0;i<labels.length;i++){JSONObject s=tracks.optJSONObject(i);labels[i]=s==null?"歌曲":s.optString("name","歌曲");}
+                new android.app.AlertDialog.Builder(this).setTitle(name).setItems(labels,(d,w)->{if(tracks!=null)playAlbumTracks(tracks);}).setNegativeButton("关闭",null).show();
+            });
+        }catch(Exception e){runOnUiThread(()->playbackState.setText("专辑页面暂不可用"));}});
+    }
+    void openCurrentArtist(){
+        long id=currentSongId();if(id<=0)return;
+        playbackState.setText("正在打开艺人…");
+        io.execute(()->{try{
+            JSONObject detail=get(apiBase+"/song/detail?ids="+id);
+            JSONArray songs=detail.optJSONArray("songs");
+            JSONObject song=songs==null?null:songs.optJSONObject(0);
+            JSONArray artists=song==null?null:song.optJSONArray("ar");
+            JSONObject first=artists==null||artists.length()==0?null:artists.optJSONObject(0);
+            long artistId=first==null?0:first.optLong("id");
+            if(artistId<=0)throw new Exception("artist missing");
+            JSONObject response=get(apiBase+"/artist/songs?id="+artistId+"&limit=50");
+            JSONArray tracks=response.optJSONArray("songs");
+            String name=first.optString("name","艺人");
+            runOnUiThread(()->{
+                String[] labels=new String[tracks==null?0:tracks.length()];
+                for(int i=0;i<labels.length;i++){JSONObject s=tracks.optJSONObject(i);labels[i]=s==null?"歌曲":s.optString("name","歌曲");}
+                new android.app.AlertDialog.Builder(this).setTitle(name).setItems(labels,(d,w)->{if(tracks!=null)setSearchQueue(tracks,w);}).setNegativeButton("关闭",null).show();
+            });
+        }catch(Exception e){runOnUiThread(()->playbackState.setText("艺人页面暂不可用"));}});
     }
     void showCurrentAlbum(){
         long id=currentSongId();if(id<=0){playbackState.setText("请先播放一首歌曲");return;}
