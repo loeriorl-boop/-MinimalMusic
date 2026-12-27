@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
     private View playbackSpacer, playbackTopSpacer, playbackBottomSpacer;
     private FrameLayout left, coverFrame;
     private ImageView cover, qr;
-    private TextView status, title, artist, albumInfo, playlistHeading, playbackNow;
+    private TextView status, title, artist, albumInfo, playlistHeading, playbackNow, homeHeading;
     private String currentLibraryLabel="我的歌单", currentLibraryEndpoint="/user/playlist", currentPlaylistName="";
     private long currentPlaylistId=0;
     private EditText serverInput, searchInput;
@@ -151,8 +151,10 @@ public class MainActivity extends Activity {
         p.topMargin=dp(12); right.addView(title,p);
         artist=label("MinimalMusic",20,0xffc78354);
         artist.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        artist.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);right.addView(artist,p);
         albumInfo=label("",18,0xffaaa7a0);
+        albumInfo.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         albumInfo.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(4);right.addView(albumInfo,p);
         artist.setFocusable(true); artist.setClickable(true);
@@ -217,7 +219,7 @@ public class MainActivity extends Activity {
         searchInput=new EditText(this);searchInput.setSingleLine(true);searchInput.setTextSize(12);
         searchInput.setPadding(dp(6),0,dp(6),0);
         searchInput.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        searchInput.setHint("搜索歌曲或歌手");
+        searchInput.setHint("搜索歌曲或歌手");searchInput.setTextSize(12);searchInput.setPadding(dp(5),0,dp(5),0);searchInput.setSingleLine(true);searchInput.setMinWidth(0);
         p=new LinearLayout.LayoutParams(-1,dp(34));p.topMargin=dp(4);appPanel.addView(searchInput,p);
         LinearLayout searchRow=new LinearLayout(this);searchRow.setGravity(Gravity.CENTER_VERTICAL);
         p=new LinearLayout.LayoutParams(-1,dp(32));p.topMargin=dp(3);appPanel.addView(searchRow,p);
@@ -322,7 +324,7 @@ public class MainActivity extends Activity {
         if(loginPanel!=null) loginPanel.setVisibility(View.GONE);
         if(appPanel!=null) appPanel.setVisibility(View.VISIBLE);
         if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
-        title.setText("准备好听音乐了吗？");
+        if(homeHeading!=null)homeHeading.setText("音乐");
         artist.setText(nickname);
         playbackState.setText("已连接网易云音乐 · 正在读取我的歌单");
         loadLibrary("我的歌单","/user/playlist");
@@ -700,6 +702,7 @@ public class MainActivity extends Activity {
     }
     void loadPlaylist(long id,String name) {
         currentPlaylistId=id; currentPlaylistName=name;
+        if(homeHeading!=null)homeHeading.setText(name);
         if(playlistHeading!=null)playlistHeading.setText(name);
         playbackState.setText("正在打开歌单："+name); results.removeAllViews();
         io.execute(() -> {
