@@ -1036,8 +1036,9 @@ public class MainActivity extends Activity {
             JSONObject album=response.optJSONObject("album");
             JSONArray tracks=album==null?null:album.optJSONArray("songs");
             if(tracks==null||tracks.length()==0)tracks=response.optJSONArray("songs");
+            final JSONArray albumTracks=tracks;
             String name=album==null?"专辑":album.optString("name","专辑");
-            runOnUiThread(()->showEmbeddedMusicPage(name,"专辑",tracks));
+            runOnUiThread(()->showEmbeddedMusicPage(name,"专辑",albumTracks));
         }catch(Exception e){runOnUiThread(()->playbackState.setText("专辑暂不可用"));}});
     }
     void openCurrentAlbumPage(){
