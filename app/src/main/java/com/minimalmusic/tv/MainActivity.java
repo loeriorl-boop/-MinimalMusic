@@ -185,7 +185,11 @@ public class MainActivity extends Activity {
         TextView features=actionText("音乐库与功能");p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(8);searchRow.addView(features,p);
         features.setOnClickListener(v->showFeatureMenu());
         ScrollView scroll=new ScrollView(this);
+        scroll.setFocusable(false);
+        scroll.setFocusableInTouchMode(false);
         results=new LinearLayout(this);results.setOrientation(LinearLayout.VERTICAL);
+        results.setFocusable(false);
+        results.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         scroll.addView(results);
         p=new LinearLayout.LayoutParams(-1,0,1);p.topMargin=dp(8);appPanel.addView(scroll,p);
 
@@ -502,11 +506,21 @@ public class MainActivity extends Activity {
                         LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);
                         artistLp.topMargin=dp(3);textCol.addView(songArtist,artistLp);
                         row.addView(textCol,new LinearLayout.LayoutParams(0,-2,1));
+                        row.setFocusable(true);
+                        row.setFocusableInTouchMode(false);
+                        row.setClickable(true);
+                        row.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
                         applyTvFocus(row,false);
                         row.setOnClickListener(v -> {
                             if(sid<=0){playbackState.setText("此项目暂不能打开");return;}
                             if(endpoint.equals("/recommend/resource") || endpoint.equals("/user/playlist") || endpoint.equals("/toplist")) loadPlaylist(sid,sn);
                             else playSong(sid,sn,ss,sa);
+                        });
+                        row.setOnKeyListener((v,keyCode,event)->{
+                            if(event.getAction()==KeyEvent.ACTION_UP && (keyCode==KeyEvent.KEYCODE_DPAD_CENTER || keyCode==KeyEvent.KEYCODE_ENTER || keyCode==KeyEvent.KEYCODE_NUMPAD_ENTER)){
+                                v.performClick(); return true;
+                            }
+                            return false;
                         });
                         LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,-2);
                         rowLp.bottomMargin=dp(5);
@@ -580,8 +594,36 @@ public class MainActivity extends Activity {
                         if(ar!=null)for(int j=0;j<ar.length();j++){JSONObject a=ar.optJSONObject(j);if(a!=null){if(!singer.isEmpty())singer+=" / ";singer+=a.optString("name","");}}
                         JSONObject al=song.optJSONObject("al");String art=al==null?"":al.optString("picUrl","");
                         final String ss=singer;
-                        TextView row=label(sn+"  ·  "+singer,14,0xff20334b);row.setPadding(dp(4),dp(8),dp(4),dp(8));
-                        row.setOnClickListener(v -> playSong(sid,sn,ss,art));results.addView(row);
+                        LinearLayout row=new LinearLayout(this);
+                        row.setOrientation(LinearLayout.HORIZONTAL);
+                        row.setGravity(Gravity.CENTER_VERTICAL);
+                        row.setPadding(dp(10),dp(9),dp(10),dp(9));
+                        row.setBackground(bg(0x00000000,8));
+                        row.setFocusable(true);row.setFocusableInTouchMode(false);row.setClickable(true);
+                        row.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+                        ImageView thumb=new ImageView(this);
+                        thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                        thumb.setBackground(bg(0xffeee9e1,6));
+                        row.addView(thumb,new LinearLayout.LayoutParams(dp(42),dp(42)));
+                        if(art.startsWith("http"))loadSmallArtwork(art,thumb);
+                        LinearLayout textCol=new LinearLayout(this);
+                        textCol.setOrientation(LinearLayout.VERTICAL);
+                        textCol.setPadding(dp(13),0,0,0);
+                        textCol.addView(label(sn,15,0xff20334b));
+                        TextView artistLine=label(singer,12,0xff99948b);
+                        LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(3);
+                        textCol.addView(artistLine,artistLp);
+                        row.addView(textCol,new LinearLayout.LayoutParams(0,-2,1));
+                        applyTvFocus(row,false);
+                        row.setOnClickListener(v -> playSong(sid,sn,ss,art));
+                        row.setOnKeyListener((v,keyCode,event)->{
+                            if(event.getAction()==KeyEvent.ACTION_UP && (keyCode==KeyEvent.KEYCODE_DPAD_CENTER || keyCode==KeyEvent.KEYCODE_ENTER || keyCode==KeyEvent.KEYCODE_NUMPAD_ENTER)){
+                                v.performClick();return true;
+                            }
+                            return false;
+                        });
+                        LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,-2);rowLp.bottomMargin=dp(5);
+                        results.addView(row,rowLp);
                     }
                     playbackState.setText(name+" · "+list.length()+" 首");
                 });
