@@ -41,14 +41,15 @@ public class MainActivity extends Activity {
     private int queueIndex = -1;
     private int repeatMode = Player.REPEAT_MODE_OFF;
     private TextView playbackState;
-    private ProgressBar playbackProgress;
+    private SeekBar playbackProgress;
+    private boolean userSeekingPlayback = false;
     private final Handler progressHandler = new Handler(Looper.getMainLooper());
     private final Runnable progressUpdater = new Runnable() {
         @Override public void run() {
-            if (playbackProgress != null && player != null && player.getDuration() > 0 && !player.isCurrentMediaItemLive()) {
+            if (playbackProgress != null && !userSeekingPlayback && player != null && player.getDuration() > 0 && !player.isCurrentMediaItemLive()) {
                 int value = (int)(1000L * Math.max(0, player.getCurrentPosition()) / player.getDuration());
                 playbackProgress.setProgress(Math.max(0, Math.min(1000, value)));
-            } else if (playbackProgress != null) playbackProgress.setProgress(0);
+            } else if (playbackProgress != null && !userSeekingPlayback) playbackProgress.setProgress(0);
             progressHandler.postDelayed(this, 500);
         }
     };
@@ -149,12 +150,29 @@ public class MainActivity extends Activity {
         albumInfo.setOnClickListener(v->openCurrentAlbumPage());
         playbackState=label("尚未播放",12,0xff898781);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(12);right.addView(playbackState,p);
-        playbackProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        playbackProgress=new SeekBar(this);
         playbackProgress.setMax(1000);
         android.graphics.drawable.ClipDrawable orangeTrack=new android.graphics.drawable.ClipDrawable(bg(0xffc78354,2),Gravity.LEFT,android.graphics.drawable.ClipDrawable.HORIZONTAL);
         android.graphics.drawable.LayerDrawable track=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{bg(0xffe6ded2,2),orangeTrack});
         track.setId(0,android.R.id.background);track.setId(1,android.R.id.progress);
-        playbackProgress.setProgressDrawable(track);playbackProgress.setIndeterminate(false);playbackProgress.setPadding(0,0,0,0);
+        playbackProgress.setProgressDrawable(track);
+        playbackProgress.setThumb(bg(0xffc78354,8));
+        playbackProgress.setIndeterminate(false);playbackProgress.setPadding(0,0,0,0);
+        playbackProgress.setFocusable(true);playbackProgress.setFocusableInTouchMode(false);
+        playbackProgress.setContentDescription("播放进度，使用左右键调整");
+        playbackProgress.setOnFocusChangeListener((v,focused)->{
+            v.setBackground(focused?bg(0xfffff1e7,4):null);
+            v.setElevation(focused?dp(2):0);
+        });
+        playbackProgress.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            @Override public void onStartTrackingTouch(SeekBar bar){userSeekingPlayback=true;}
+            @Override public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){
+                if(fromUser && player!=null && player.getDuration()>0 && !player.isCurrentMediaItemLive()){
+                    player.seekTo(player.getDuration()*progress/1000L);
+                }
+            }
+            @Override public void onStopTrackingTouch(SeekBar bar){userSeekingPlayback=false;}
+        });
         progressHandler.post(progressUpdater);
 
         loginPanel=new LinearLayout(this);
@@ -246,7 +264,7 @@ public class MainActivity extends Activity {
         playPause.setOnClickListener(v->togglePlayback());
         nextTrack.setOnClickListener(v->playQueueStep(1));
         repeatTrack.setOnClickListener(v->cycleRepeat());
-        playbackProgress.setFocusable(false);
+        playbackProgress.setFocusable(true);
         p=new LinearLayout.LayoutParams(-1,dp(3));p.bottomMargin=dp(1);playbackControls.addView(playbackProgress,p);
 
         logout.setOnClickListener(v->{
