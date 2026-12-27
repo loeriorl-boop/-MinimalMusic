@@ -10,8 +10,8 @@ android {
         applicationId 'com.minimalmusic.tv'
         minSdk 23
         targetSdk 28
-        versionCode 10
-        versionName '1.9'
+        versionCode 11
+        versionName '1.10'
     }
 
     // Keep both legacy v1 and v2 signatures for Android 7.1 compatibility.
