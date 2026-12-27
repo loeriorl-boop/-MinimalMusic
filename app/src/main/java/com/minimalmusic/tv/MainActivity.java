@@ -1182,6 +1182,13 @@ public class MainActivity extends Activity {
             results.addView(label("暂无可显示的歌曲",14,0xff777777));
             return;
         }
+        if("专辑".equals(kind)){
+            TextView playAll=actionText("▶  播放全部");
+            LinearLayout.LayoutParams playAllLp=new LinearLayout.LayoutParams(-2,dp(36));
+            playAllLp.bottomMargin=dp(8);
+            results.addView(playAll,playAllLp);
+            playAll.setOnClickListener(v->showAlbumPlayOptions(tracks,name));
+        }
         int visibleTrackCount="歌手".equals(kind)?Math.min(8,tracks.length()):tracks.length();
         for(int i=0;i<visibleTrackCount;i++){
             JSONObject song=tracks.optJSONObject(i); if(song==null)continue;
@@ -1199,6 +1206,47 @@ public class MainActivity extends Activity {
             View line=new View(this);line.setBackgroundColor(0xffeee9e1);results.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
         }
         results.post(()->{if(results.getChildCount()>1)results.getChildAt(1).requestFocus();});
+    }
+    void showAlbumPlayOptions(JSONArray tracks,String albumName){
+        new android.app.AlertDialog.Builder(this).setTitle("播放专辑")
+            .setItems(new String[]{"替换当前播放列表","插入到下一首播放"},(dialog,which)->{
+                java.util.ArrayList<Long> ids=new java.util.ArrayList<>();
+                java.util.ArrayList<String> names=new java.util.ArrayList<>();
+                java.util.ArrayList<String> singers=new java.util.ArrayList<>();
+                java.util.ArrayList<String> arts=new java.util.ArrayList<>();
+                for(int i=0;i<tracks.length();i++){
+                    JSONObject song=tracks.optJSONObject(i);if(song==null)continue;
+                    long id=song.optLong("id");if(id<=0)continue;
+                    String songName=song.optString("name","未知歌曲");
+                    JSONArray ar=song.optJSONArray("ar");if(ar==null)ar=song.optJSONArray("artists");
+                    String singer="";
+                    if(ar!=null)for(int j=0;j<ar.length();j++){
+                        JSONObject a=ar.optJSONObject(j);
+                        if(a!=null){if(!singer.isEmpty())singer+=" / ";singer+=a.optString("name","");}
+                    }
+                    JSONObject al=song.optJSONObject("al");if(al==null)al=song.optJSONObject("album");
+                    String art=al==null?"":al.optString("picUrl",al.optString("blurPicUrl",""));
+                    ids.add(id);names.add(songName);singers.add(singer);arts.add(art);
+                }
+                if(ids.isEmpty()){playbackState.setText("这张专辑没有可播放的歌曲");return;}
+                if(which==0){
+                    queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();
+                    queueIds.addAll(ids);queueNames.addAll(names);queueArtists.addAll(singers);queueArts.addAll(arts);
+                    queueIndex=0;
+                    playSong(queueIds.get(0),queueNames.get(0),queueArtists.get(0),queueArts.get(0));
+                    playbackState.setText("已用《"+albumName+"》替换播放列表");
+                }else if(queueIds.isEmpty() || queueIndex<0 || queueIndex>=queueIds.size()){
+                    queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();
+                    queueIds.addAll(ids);queueNames.addAll(names);queueArtists.addAll(singers);queueArts.addAll(arts);
+                    queueIndex=0;
+                    playSong(queueIds.get(0),queueNames.get(0),queueArtists.get(0),queueArts.get(0));
+                }else{
+                    int insertAt=Math.min(queueIndex+1,queueIds.size());
+                    queueIds.addAll(insertAt,ids);queueNames.addAll(insertAt,names);
+                    queueArtists.addAll(insertAt,singers);queueArts.addAll(insertAt,arts);
+                    playbackState.setText("《"+albumName+"》已插入下一首，当前播放结束后开始");
+                }
+            }).setNegativeButton("取消",null).show();
     }
     void showCurrentAlbum(){
         long id=currentSongId();if(id<=0){playbackState.setText("请先播放一首歌曲");return;}
