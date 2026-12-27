@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
     private ScheduledExecutorService poller;
     private int panelColor = 0xff596477;
     private boolean immersivePlayback = false;
+    private boolean embeddedContentPage = false;
     private boolean advancingAfterEnded = false;
     private final java.util.ArrayList<Long> lyricTimes = new java.util.ArrayList<>();
     private final java.util.ArrayList<String> lyricLines = new java.util.ArrayList<>();
@@ -157,15 +158,22 @@ public class MainActivity extends Activity {
         right.addView(playbackNow);
         playbackMetadataSpacer=new View(this);
         right.addView(playbackMetadataSpacer,new LinearLayout.LayoutParams(1,0,1));
-        title=label("等待登录",44,0xff20334b);
-        title.setTypeface(Typeface.SERIF,Typeface.NORMAL);
+        title=label("等待登录",50,0xff20334b);
+        title.setTypeface(Typeface.create("serif",Typeface.NORMAL));
+        title.setIncludeFontPadding(false);
+        title.setMaxLines(2);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setLetterSpacing(-0.025f);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.topMargin=dp(12); right.addView(title,p);
-        artist=label("MinimalMusic",24,0xff6f7077);
-        artist.setTypeface(Typeface.SERIF,Typeface.NORMAL);
+        artist=label("MinimalMusic",27,0xff6f7077);
+        artist.setTypeface(Typeface.create("serif",Typeface.NORMAL));
+        artist.setIncludeFontPadding(false);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);right.addView(artist,p);
-        albumInfo=label("",15,0xff898781);
-        albumInfo.setTypeface(Typeface.DEFAULT,Typeface.NORMAL);
+        albumInfo=label("",16,0xff898781);
+        albumInfo.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
+        albumInfo.setIncludeFontPadding(false);
+        albumInfo.setLetterSpacing(.10f);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(4);right.addView(albumInfo,p);
         artist.setFocusable(true); artist.setClickable(true);
         albumInfo.setFocusable(true); albumInfo.setClickable(true);
@@ -534,7 +542,7 @@ public class MainActivity extends Activity {
                         final int queuePosition=i;
                         JSONObject song=songs.optJSONObject(i); if(song==null) continue;
                         long id=song.optLong("id"); String name=song.optString("name","未知歌曲");
-                        JSONArray ar=song.optJSONArray("artists"); String singer="";
+                        JSONArray ar=song.optJSONArray("artists"); if(ar==null)ar=song.optJSONArray("ar"); String singer="";
                         if(ar!=null) for(int j=0;j<ar.length();j++) { JSONObject a=ar.optJSONObject(j); if(a!=null){if(!singer.isEmpty())singer+=" / "; singer+=a.optString("name","");} }
                         JSONObject album=song.optJSONObject("album"); if(album==null) album=song.optJSONObject("al");
                         final String art=album==null?song.optString("picUrl",song.optString("coverImgUrl","")):album.optString("picUrl",album.optString("blurPicUrl",""));
@@ -896,7 +904,7 @@ public class MainActivity extends Activity {
             if(ar!=null) for(int j=0;j<ar.length();j++) {
                 JSONObject a=ar.optJSONObject(j); if(a!=null) { if(!singer.isEmpty()) singer+=" / "; singer+=a.optString("name",""); }
             }
-            JSONObject album=song.optJSONObject("album");
+            JSONObject album=song.optJSONObject("album"); if(album==null)album=song.optJSONObject("al");
             String art=album==null?"":album.optString("picUrl","");
             queueIds.add(id); queueNames.add(name); queueArtists.add(singer); queueArts.add(art);
         }
@@ -1068,13 +1076,16 @@ public class MainActivity extends Activity {
     }
     void showEmbeddedMusicPage(String name,String kind,JSONArray tracks){
         immersivePlayback=false;
+        embeddedContentPage=true;
         if(playbackNow!=null)playbackNow.setVisibility(View.GONE);
         if(title!=null)title.setVisibility(View.GONE);
         if(artist!=null)artist.setVisibility(View.GONE);
         if(albumInfo!=null)albumInfo.setVisibility(View.GONE);
         if(playbackState!=null)playbackState.setVisibility(View.GONE);
         if(playbackTopSpacer!=null)playbackTopSpacer.setVisibility(View.GONE);
+        if(playbackMetadataSpacer!=null)playbackMetadataSpacer.setVisibility(View.GONE);
         if(playbackBottomSpacer!=null)playbackBottomSpacer.setVisibility(View.GONE);
+        if(playbackSpacer!=null)playbackSpacer.setVisibility(View.GONE);
         if(playbackProgress!=null)playbackProgress.setVisibility(View.VISIBLE);
         if(playbackControls!=null)playbackControls.setVisibility(View.VISIBLE);
         if(loginPanel!=null)loginPanel.setVisibility(View.GONE);
@@ -1270,6 +1281,7 @@ public class MainActivity extends Activity {
     }
     void enterImmersivePlayback() {
         immersivePlayback = true;
+        embeddedContentPage=false;
         if(loginPanel!=null) loginPanel.setVisibility(View.GONE);
         if(appPanel!=null) appPanel.setVisibility(View.GONE);
         if(playbackNow!=null) playbackNow.setVisibility(View.VISIBLE);
@@ -1289,6 +1301,7 @@ public class MainActivity extends Activity {
     }
     void leaveImmersivePlayback() {
         immersivePlayback = false;
+        embeddedContentPage=false;
         if(playbackNow!=null) playbackNow.setVisibility(View.GONE);
         if(title!=null) title.setVisibility(View.GONE);
         if(artist!=null) artist.setVisibility(View.GONE);
@@ -1306,6 +1319,7 @@ public class MainActivity extends Activity {
         else if(searchInput!=null) searchInput.requestFocus();
     }
     @Override public void onBackPressed() {
+        if(embeddedContentPage) { navigateEmbeddedBack(); return; }
         if(immersivePlayback) { leaveImmersivePlayback(); return; }
         if(currentPlaylistId>0) { loadLibrary(currentLibraryLabel,currentLibraryEndpoint); return; }
         if(appPanel!=null && appPanel.getVisibility()==View.VISIBLE) { showFeatureMenu(); return; }
