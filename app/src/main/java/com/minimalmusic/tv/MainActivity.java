@@ -981,7 +981,8 @@ public class MainActivity extends Activity {
     void enterImmersivePlayback() {
         immersivePlayback = true;
         if(loginPanel!=null) loginPanel.setVisibility(View.GONE);
-        if(appPanel!=null) appPanel.setVisibility(View.GONE);\n        if(playbackControls!=null) playbackControls.setVisibility(View.GONE);
+        if(appPanel!=null) appPanel.setVisibility(View.GONE);
+        if(playbackControls!=null) playbackControls.setVisibility(View.GONE);
         if(playbackState!=null) playbackState.setVisibility(View.GONE);
         if(right!=null) right.setFocusable(false);
         getWindow().getDecorView().setSystemUiVisibility(5894 | 1024 | 512);
@@ -989,7 +990,8 @@ public class MainActivity extends Activity {
     void leaveImmersivePlayback() {
         immersivePlayback = false;
         if(playbackState!=null) playbackState.setVisibility(View.VISIBLE);
-        if(appPanel!=null && loginPanel!=null && loginPanel.getVisibility()==View.GONE) appPanel.setVisibility(View.VISIBLE);\n        if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
+        if(appPanel!=null && loginPanel!=null && loginPanel.getVisibility()==View.GONE) appPanel.setVisibility(View.VISIBLE);
+        if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
         if(right!=null) right.setFocusable(true);
         if(results!=null && results.getChildCount()>0) results.getChildAt(0).requestFocus();
         else if(searchInput!=null) searchInput.requestFocus();
