@@ -23,6 +23,7 @@ import org.json.JSONArray;
 public class MainActivity extends Activity {
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     private LinearLayout root, right, playbackControls;
+    private View playbackSpacer;
     private FrameLayout left, coverFrame;
     private ImageView cover, qr;
     private TextView status, title, artist, albumInfo;
@@ -212,7 +213,8 @@ public class MainActivity extends Activity {
         more.setOnClickListener(v->showSongMore());
         TextView logout=label("退出登录",11,0xffaaa7a0);
         p=new LinearLayout.LayoutParams(-2,dp(30));p.topMargin=dp(5);p.gravity=Gravity.RIGHT;appPanel.addView(logout,p);
-        View playbackSpacer=new View(this);
+        playbackSpacer=new View(this);
+        playbackSpacer.setVisibility(View.GONE);
         right.addView(playbackSpacer,new LinearLayout.LayoutParams(1,0,1));
         playbackControls=new LinearLayout(this);
         playbackControls.setOrientation(LinearLayout.VERTICAL);
@@ -294,6 +296,7 @@ public class MainActivity extends Activity {
     void showLoggedIn(String nickname) {
         if(loginPanel!=null) loginPanel.setVisibility(View.GONE);
         if(appPanel!=null) appPanel.setVisibility(View.VISIBLE);
+        if(playbackSpacer!=null) playbackSpacer.setVisibility(View.VISIBLE);
         title.setText("准备好听音乐了吗？");
         artist.setText(nickname);
         playbackState.setText("已连接网易云音乐 · 正在读取我的歌单");
@@ -991,6 +994,7 @@ public class MainActivity extends Activity {
         immersivePlayback = false;
         if(playbackState!=null) playbackState.setVisibility(View.VISIBLE);
         if(appPanel!=null && loginPanel!=null && loginPanel.getVisibility()==View.GONE) appPanel.setVisibility(View.VISIBLE);
+        if(playbackSpacer!=null && loginPanel!=null && loginPanel.getVisibility()==View.GONE) playbackSpacer.setVisibility(View.VISIBLE);
         if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
         if(right!=null) right.setFocusable(true);
         if(results!=null && results.getChildCount()>0) results.getChildAt(0).requestFocus();
