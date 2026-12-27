@@ -400,28 +400,82 @@ public class MainActivity extends Activity {
         });
     }
     void showPasswordLogin(boolean email) {
+        if(email) {
+            LinearLayout form=new LinearLayout(this);
+            form.setOrientation(LinearLayout.VERTICAL);
+            form.setPadding(dp(20),dp(8),dp(20),0);
+            EditText account=new EditText(this);
+            account.setSingleLine(true); account.setTextSize(16); account.setHint("网易云邮箱地址");
+            form.addView(account,new LinearLayout.LayoutParams(-1,dp(48)));
+            EditText password=new EditText(this);
+            password.setSingleLine(true); password.setTextSize(16); password.setInputType(129); password.setHint("网易云密码");
+            LinearLayout.LayoutParams passLp=new LinearLayout.LayoutParams(-1,dp(48)); passLp.topMargin=dp(8); form.addView(password,passLp);
+            new android.app.AlertDialog.Builder(this).setTitle("邮箱密码登录").setView(form)
+                .setPositiveButton("登录",(dialog,which)->performPasswordLogin(true,account.getText().toString().trim(),password.getText().toString()))
+                .setNegativeButton("取消",null).show();
+            return;
+        }
         LinearLayout form=new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(dp(20),dp(8),dp(20),0);
-        EditText account=new EditText(this);
-        account.setSingleLine(true);
-        account.setTextSize(16);
-        account.setHint(email?"网易云邮箱地址":"手机号（含国家区号）");
-        form.addView(account,new LinearLayout.LayoutParams(-1,dp(48)));
-        EditText password=new EditText(this);
-        password.setSingleLine(true);
-        password.setTextSize(16);
-        password.setInputType(129);
-        password.setHint("网易云密码");
-        LinearLayout.LayoutParams passLp=new LinearLayout.LayoutParams(-1,dp(48));
-        passLp.topMargin=dp(8);
-        form.addView(password,passLp);
-        new android.app.AlertDialog.Builder(this)
-            .setTitle(email?"邮箱密码登录":"手机号密码登录")
-            .setView(form)
-            .setPositiveButton("登录",(dialog,which)->performPasswordLogin(email,account.getText().toString().trim(),password.getText().toString()))
-            .setNegativeButton("取消",null)
-            .show();
+        EditText phone=new EditText(this);
+        phone.setSingleLine(true); phone.setTextSize(16); phone.setInputType(3);
+        phone.setHint("手机号（默认 +86）");
+        form.addView(phone,new LinearLayout.LayoutParams(-1,dp(48)));
+        new android.app.AlertDialog.Builder(this).setTitle("手机号验证码登录").setView(form)
+            .setPositiveButton("获取验证码",(dialog,which)->sendPhoneCaptcha(phone.getText().toString().trim()))
+            .setNegativeButton("取消",null).show();
+    }
+    String normalizeMainlandPhone(String input) {
+        String digits=input.replaceAll("[^0-9]","");
+        if(digits.startsWith("0086")) digits=digits.substring(4);
+        else if(digits.startsWith("86") && digits.length()>11) digits=digits.substring(2);
+        return digits;
+    }
+    void sendPhoneCaptcha(String input) {
+        String phone=normalizeMainlandPhone(input);
+        if(phone.length()!=11 || !phone.startsWith("1")) { status.setText("请输入有效的中国大陆手机号"); return; }
+        status.setText("正在发送短信验证码…");
+        io.execute(()->{
+            try {
+                JSONObject result=get(apiBase+"/captcha/sent?phone="+URLEncoder.encode(phone,"UTF-8")+"&ctcode=86&timestamp="+System.currentTimeMillis());
+                if(result.optInt("code",0)!=200) throw new IOException(result.optString("message",result.optString("msg","验证码发送失败")));
+                runOnUiThread(()->showPhoneCaptchaDialog(phone));
+            } catch(Exception e) {
+                String message=e.getMessage()==null?"验证码发送失败":e.getMessage();
+                runOnUiThread(()->status.setText("验证码发送失败："+message));
+            }
+        });
+    }
+    void showPhoneCaptchaDialog(String phone) {
+        EditText captcha=new EditText(this);
+        captcha.setSingleLine(true); captcha.setTextSize(18); captcha.setInputType(2); captcha.setHint("输入短信验证码");
+        new android.app.AlertDialog.Builder(this).setTitle("验证码已发送至 +86 "+phone)
+            .setView(captcha)
+            .setPositiveButton("登录",(dialog,which)->performPhoneCaptchaLogin(phone,captcha.getText().toString().trim()))
+            .setNegativeButton("取消",null).show();
+        status.setText("验证码已发送，请输入短信验证码");
+    }
+    void performPhoneCaptchaLogin(String phone,String captcha) {
+        if(captcha.isEmpty()) { status.setText("请输入短信验证码"); return; }
+        status.setText("正在验证并登录…");
+        io.execute(()->{
+            try {
+                JSONObject verified=get(apiBase+"/captcha/verify?phone="+URLEncoder.encode(phone,"UTF-8")+"&captcha="+URLEncoder.encode(captcha,"UTF-8")+"&ctcode=86&timestamp="+System.currentTimeMillis());
+                if(verified.optInt("code",0)!=200) throw new IOException(verified.optString("message",verified.optString("msg","验证码不正确或已过期")));
+                JSONObject result=get(apiBase+"/login/cellphone?phone="+URLEncoder.encode(phone,"UTF-8")+"&captcha="+URLEncoder.encode(captcha,"UTF-8")+"&countrycode=86&timestamp="+System.currentTimeMillis());
+                if(result.optInt("code",0)!=200) throw new IOException(result.optString("message",result.optString("msg","登录未成功")));
+                JSONObject accountInfo=get(apiBase+"/user/account");
+                JSONObject profile=accountInfo.optJSONObject("profile");
+                String nickname=profile==null?"网易云账号":profile.optString("nickname","网易云账号");
+                if(profile!=null) accountUid=profile.optLong("userId",0);
+                String name=nickname;
+                runOnUiThread(()->{ showLoggedIn(name); status.setText("登录成功："+name); });
+            } catch(Exception e) {
+                String message=e.getMessage()==null?"登录失败":e.getMessage();
+                runOnUiThread(()->status.setText("手机号验证码登录失败："+message));
+            }
+        });
     }
     void performPasswordLogin(boolean email,String account,String password) {
         if(account.isEmpty()||password.isEmpty()){status.setText("请输入账号和密码");return;}
@@ -438,11 +492,7 @@ public class MainActivity extends Activity {
                 String nickname=profile==null?"网易云账号":profile.optString("nickname","网易云账号");
                 if(profile!=null)accountUid=profile.optLong("userId",0);
                 String name=nickname;
-                runOnUiThread(()->{
-                    getSharedPreferences("netease_session",MODE_PRIVATE).edit().putString("cookie",getSharedPreferences("netease_session",MODE_PRIVATE).getString("cookie","")).apply();
-                    showLoggedIn(name);
-                    status.setText("登录成功："+name);
-                });
+                runOnUiThread(()->{showLoggedIn(name);status.setText("登录成功："+name);});
             }catch(Exception e){
                 String message=e.getMessage()==null?"登录失败":e.getMessage();
                 runOnUiThread(()->status.setText("登录失败："+message));
