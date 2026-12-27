@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
     private ScheduledExecutorService poller;
     private int panelColor = 0xff596477;
     private boolean immersivePlayback = false;
+    private boolean advancingAfterEnded = false;
     private final java.util.ArrayList<Long> lyricTimes = new java.util.ArrayList<>();
     private final java.util.ArrayList<String> lyricLines = new java.util.ArrayList<>();
     private TextView lyricDisplay;
@@ -658,7 +659,13 @@ public class MainActivity extends Activity {
     }
     void enqueueAndPlay(long id,String name,String singer,String art){queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIds.add(id);queueNames.add(name);queueArtists.add(singer);queueArts.add(art);queueIndex=0;playSong(id,name,singer,art);}
     void playQueueStep(int delta){if(queueIds.isEmpty()){playbackState.setText("播放队列为空");return;}queueIndex=(queueIndex+delta+queueIds.size())%queueIds.size();playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));}
-    void cycleRepeat(){repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ALL:repeatMode==Player.REPEAT_MODE_ALL?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF;if(player!=null)player.setRepeatMode(repeatMode);playbackState.setText(repeatMode==Player.REPEAT_MODE_OFF?"循环：关闭":repeatMode==Player.REPEAT_MODE_ALL?"循环：列表":"循环：单曲");}
+    void cycleRepeat(){cycleRepeat(1);}
+    void cycleRepeat(int direction){
+        if(direction>=0) repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ALL:repeatMode==Player.REPEAT_MODE_ALL?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF;
+        else repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ONE:repeatMode==Player.REPEAT_MODE_ONE?Player.REPEAT_MODE_ALL:Player.REPEAT_MODE_OFF;
+        if(player!=null)player.setRepeatMode(repeatMode);
+        if(playbackState!=null)playbackState.setText(repeatMode==Player.REPEAT_MODE_OFF?"循环：关闭":repeatMode==Player.REPEAT_MODE_ALL?"循环：列表":"循环：单曲");
+    }
     void showQueue(){if(queueNames.isEmpty()){playbackState.setText("播放队列为空");return;}new android.app.AlertDialog.Builder(this).setTitle("播放队列").setItems(queueNames.toArray(new String[0]),(d,w)->{queueIndex=w;playSong(queueIds.get(w),queueNames.get(w),queueArtists.get(w),queueArts.get(w));}).setNegativeButton("关闭",null).show();}
     void showSongMore(){
         new android.app.AlertDialog.Builder(this).setTitle("当前歌曲")
@@ -868,18 +875,29 @@ public class MainActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if(immersivePlayback && event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0) {
             switch(event.getKeyCode()) {
-                case KeyEvent.KEYCODE_DPAD_LEFT:
                 case KeyEvent.KEYCODE_DPAD_UP:
                     playQueueStep(-1);
                     return true;
-                case KeyEvent.KEYCODE_DPAD_RIGHT:
                 case KeyEvent.KEYCODE_DPAD_DOWN:
                     playQueueStep(1);
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                    cycleRepeat(-1);
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    cycleRepeat(1);
                     return true;
                 case KeyEvent.KEYCODE_DPAD_CENTER:
                 case KeyEvent.KEYCODE_ENTER:
                 case KeyEvent.KEYCODE_NUMPAD_ENTER:
-                    if(player!=null) { if(player.isPlaying()) player.pause(); else player.play(); }
+                case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                    togglePlayback();
+                    return true;
+                case KeyEvent.KEYCODE_MEDIA_PLAY:
+                    if(player!=null) player.play();
+                    return true;
+                case KeyEvent.KEYCODE_MEDIA_PAUSE:
+                    if(player!=null) player.pause();
                     return true;
                 case KeyEvent.KEYCODE_MENU:
                 case KeyEvent.KEYCODE_SETTINGS:
@@ -890,6 +908,7 @@ public class MainActivity extends Activity {
         }
         return super.dispatchKeyEvent(event);
     }
+    void togglePlayback(){if(player!=null){if(player.isPlaying())player.pause();else player.play();}}
     void showPlaybackOptions() {
         String repeat=repeatMode==Player.REPEAT_MODE_OFF?"循环关闭":repeatMode==Player.REPEAT_MODE_ALL?"列表循环":"单曲循环";
         String[] options={"上一首","下一首",player!=null&&player.isPlaying()?"暂停":"播放", "播放队列",repeat,"随机播放","更多歌曲信息"};
@@ -929,11 +948,14 @@ public class MainActivity extends Activity {
                                     if(state==Player.STATE_BUFFERING) playbackState.setText("正在缓冲…");
                                     else if(state==Player.STATE_READY) playbackState.setText(player!=null&&player.isPlaying()?"正在播放":"已准备就绪");
                                     else if(state==Player.STATE_ENDED) {
-                                        playbackState.setText("播放结束");
-                                        if(repeatMode==Player.REPEAT_MODE_ALL && !queueIds.isEmpty()) {
-                                            playQueueStep(1);
-                                        } else if(repeatMode==Player.REPEAT_MODE_OFF && queueIndex>=0 && queueIndex<queueIds.size()-1) {
-                                            playQueueStep(1);
+                                        if(playbackState!=null) playbackState.setText("播放结束");
+                                        if(!advancingAfterEnded && queueIds.size()>1) {
+                                            advancingAfterEnded=true;
+                                            if(repeatMode==Player.REPEAT_MODE_ALL || queueIndex<queueIds.size()-1) {
+                                                playQueueStep(1);
+                                            } else {
+                                                advancingAfterEnded=false;
+                                            }
                                         }
                                     }
                                     else if(state==Player.STATE_IDLE) playbackState.setText("播放器待机");
@@ -949,6 +971,7 @@ public class MainActivity extends Activity {
                         title.setText(name); artist.setText(singer); albumInfo.setText("");
                         playbackProgress.setProgress(0);
                         enterImmersivePlayback();
+                        advancingAfterEnded=false;
                         player.stop(); player.setMediaItem(MediaItem.fromUri(url)); player.prepare(); player.play();
                         if(artUrl!=null && artUrl.startsWith("http")) loadArtwork(artUrl);
                     } catch(Exception e) { playbackState.setText("播放器初始化失败："+e.getClass().getSimpleName()); }
