@@ -160,21 +160,31 @@ public class MainActivity extends Activity {
         right.addView(playbackMetadataSpacer,new LinearLayout.LayoutParams(1,0,1));
         title=label("等待登录",54,0xff142d46);
         Typeface displaySerif;
-        try {
-            // Bodoni Moda matches the high-contrast editorial serif in now-playing.png.
-            displaySerif=Typeface.createFromAsset(getAssets(),"fonts/BodoniModa.ttf");
-        } catch (RuntimeException fontError) {
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            try {
+                displaySerif=Typeface.createFromAsset(getAssets(),"fonts/BodoniModa.ttf");
+            } catch (RuntimeException fontError) {
+                displaySerif=Typeface.create("serif",Typeface.NORMAL);
+            }
+        } else {
+            // Android 7.x cannot reliably apply variable-font optical-size axes.
             displaySerif=Typeface.create("serif",Typeface.NORMAL);
         }
         title.setTypeface(displaySerif,Typeface.NORMAL);
+        if (android.os.Build.VERSION.SDK_INT >= 26 && displaySerif!=null) {
+            title.setFontVariationSettings("'opsz' 72, 'wght' 400");
+        }
         title.setIncludeFontPadding(false);
         title.setMaxLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setLetterSpacing(-0.01f);
+        title.setLetterSpacing(0f);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.topMargin=dp(12); right.addView(title,p);
         artist=label("MinimalMusic",27,0xff6f7077);
         artist.setTypeface(displaySerif,Typeface.NORMAL);
+        if (android.os.Build.VERSION.SDK_INT >= 26 && displaySerif!=null) {
+            artist.setFontVariationSettings("'opsz' 48, 'wght' 400");
+        }
         artist.setLetterSpacing(0f);
         artist.setIncludeFontPadding(false);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);right.addView(artist,p);
@@ -1025,17 +1035,39 @@ public class MainActivity extends Activity {
             JSONObject first=artists==null||artists.length()==0?null:artists.optJSONObject(0);
             long artistId=first==null?0:first.optLong("id");
             if(artistId<=0)throw new IOException("artist missing");
-            JSONObject response=get(apiBase+"/artist/songs?id="+artistId+"&limit=50");
+            JSONObject response=get(apiBase+"/artist/songs?id="+artistId+"&order=hot&limit=50&offset=0");
             JSONArray tracks=response.optJSONArray("songs");
-            JSONObject albumResponse=get(apiBase+"/artist/album?id="+artistId+"&limit=50");
-            JSONObject albumData=albumResponse.optJSONObject("artist");
-            JSONArray albums=albumData==null?albumResponse.optJSONArray("hotAlbums"):albumData.optJSONArray("hotAlbums");
+            if(tracks==null || tracks.length()==0) {
+                JSONObject topSongs=get(apiBase+"/artist/top/song?id="+artistId);
+                tracks=topSongs.optJSONArray("songs");
+                if(tracks==null || tracks.length()==0) tracks=topSongs.optJSONArray("hotSongs");
+            }
+            JSONObject albumResponse=get(apiBase+"/artist/album?id="+artistId+"&limit=50&offset=0");
+            // NeteaseCloudMusicApi returns hotAlbums at the response root, not inside artist.
+            JSONArray albums=albumResponse.optJSONArray("hotAlbums");
+            if(albums==null) albums=albumResponse.optJSONArray("albums");
+            if(albums==null) {
+                JSONObject albumArtist=albumResponse.optJSONObject("artist");
+                if(albumArtist!=null) albums=albumArtist.optJSONArray("hotAlbums");
+            }
             String name=first.optString("name","歌手");
-            runOnUiThread(()->{embeddedBackStack.clear();showEmbeddedArtistPage(name,tracks,albums);});
+            final JSONArray artistTracks=tracks;
+            final JSONArray artistAlbums=albums;
+            runOnUiThread(()->{embeddedBackStack.clear();showEmbeddedArtistPage(name,artistTracks,artistAlbums);});
         }catch(Exception e){runOnUiThread(()->playbackState.setText("歌手页面暂不可用"));}});
     }
     void showEmbeddedArtistPage(String name,JSONArray tracks,JSONArray albums){
         showEmbeddedMusicPage(name,"歌手",tracks);
+        if(tracks!=null && tracks.length()>8){
+            TextView moreSongs=actionText("显示更多歌曲");
+            LinearLayout.LayoutParams moreLp=new LinearLayout.LayoutParams(-2,dp(36));
+            moreLp.topMargin=dp(3);moreLp.bottomMargin=dp(8);
+            results.addView(moreSongs,moreLp);
+            moreSongs.setOnClickListener(v->{
+                embeddedBackStack.add(()->showEmbeddedArtistPage(name,tracks,albums));
+                showEmbeddedMusicPage(name+" · 全部歌曲","全部歌曲",tracks);
+            });
+        }
         TextView heading=label("专辑与发行作品",16,0xff344052);
         heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,dp(38));hp.topMargin=dp(14);
@@ -1150,7 +1182,8 @@ public class MainActivity extends Activity {
             results.addView(label("暂无可显示的歌曲",14,0xff777777));
             return;
         }
-        for(int i=0;i<tracks.length();i++){
+        int visibleTrackCount="歌手".equals(kind)?Math.min(8,tracks.length()):tracks.length();
+        for(int i=0;i<visibleTrackCount;i++){
             JSONObject song=tracks.optJSONObject(i); if(song==null)continue;
             final int index=i;
             String songName=song.optString("name","未知歌曲");
