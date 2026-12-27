@@ -1105,6 +1105,15 @@ public class MainActivity extends Activity {
         io.execute(() -> {
             try {
                 JSONObject response=get(base+"/song/url/v1?id="+id+"&level=exhigh");
+                String albumName="";
+                try {
+                    JSONObject detail=get(base+"/song/detail?ids="+id);
+                    JSONArray detailSongs=detail.optJSONArray("songs");
+                    JSONObject detailSong=detailSongs==null?null:detailSongs.optJSONObject(0);
+                    JSONObject detailAlbum=detailSong==null?null:detailSong.optJSONObject("al");
+                    if(detailAlbum!=null) albumName=detailAlbum.optString("name","");
+                } catch(Exception ignored) {}
+                final String currentAlbumName=albumName;
                 JSONArray data=response.optJSONArray("data");
                 JSONObject first=data==null||data.length()==0?null:data.optJSONObject(0);
                 String url=first==null?"":first.optString("url","").trim();
@@ -1142,7 +1151,7 @@ public class MainActivity extends Activity {
                                 @Override public void onIsPlayingChanged(boolean playing) { if(playbackState!=null) playbackState.setText(playing?"正在播放":"已暂停"); }
                             });
                         }
-                        title.setText(name); artist.setText(singer); albumInfo.setText(""); albumInfo.setVisibility(View.GONE);
+                        title.setText(name); artist.setText(singer); albumInfo.setText(currentAlbumName); albumInfo.setVisibility(currentAlbumName.isEmpty()?View.GONE:View.VISIBLE);
                         playbackProgress.setProgress(0);
                         enterImmersivePlayback();
                         advancingAfterEnded=false;
