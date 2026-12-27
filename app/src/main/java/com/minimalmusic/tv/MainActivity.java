@@ -136,7 +136,7 @@ public class MainActivity extends Activity {
         now.setLetterSpacing(.18f);
         right.addView(now);
         title=label("等待登录",30,0xff344052);
-        title.setTypeface(Typeface.SERIF,Typeface.BOLD);
+        title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.topMargin=dp(12); right.addView(title,p);
         artist=label("MinimalMusic",16,0xffc78354);
@@ -203,13 +203,15 @@ public class MainActivity extends Activity {
 
         LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER_VERTICAL);
         p=new LinearLayout.LayoutParams(-1,dp(46));p.topMargin=dp(8);appPanel.addView(controls,p);
-        TextView previous=actionText("上一首");controls.addView(previous,new LinearLayout.LayoutParams(0,-1,1));
+        TextView previous=actionText("⏮");controls.addView(previous,new LinearLayout.LayoutParams(0,-1,1));
         previous.setOnClickListener(v->playQueueStep(-1));
-        TextView play=actionText("播放 / 暂停");p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(7);controls.addView(play,p);
+        TextView play=actionText("▶");p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(7);controls.addView(play,p);
         play.setOnClickListener(v->{if(player!=null){if(player.isPlaying())player.pause();else player.play();}});
-        TextView next=actionText("下一首");p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(7);controls.addView(next,p);
+        TextView next=actionText("⏭");p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(7);controls.addView(next,p);
         next.setOnClickListener(v->playQueueStep(1));
-        TextView more=actionText("更多");p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(7);controls.addView(more,p);
+        TextView more=actionText("⋯");
+        more.setTextSize(20);
+        GradientDrawable moreCircle=bg(0xfff1e9df,24); moreCircle.setStroke(dp(1),0xffd8c9b8); more.setBackground(moreCircle);p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(7);controls.addView(more,p);
         more.setOnClickListener(v->showSongMore());
         TextView logout=label("退出登录",11,0xffaaa7a0);
         p=new LinearLayout.LayoutParams(-2,dp(30));p.topMargin=dp(5);p.gravity=Gravity.RIGHT;appPanel.addView(logout,p);
@@ -245,7 +247,7 @@ public class MainActivity extends Activity {
         nextTrack.setOnClickListener(v->playQueueStep(1));
         repeatTrack.setOnClickListener(v->cycleRepeat());
         playbackProgress.setFocusable(false);
-        p=new LinearLayout.LayoutParams(-1,dp(3));p.bottomMargin=dp(1);right.addView(playbackProgress,p);
+        p=new LinearLayout.LayoutParams(-1,dp(3));p.bottomMargin=dp(1);playbackControls.addView(playbackProgress,p);
 
         logout.setOnClickListener(v->{
             getSharedPreferences("netease_session",MODE_PRIVATE).edit().remove("cookie").remove("saved_at").apply();
@@ -984,7 +986,7 @@ public class MainActivity extends Activity {
         immersivePlayback = true;
         if(loginPanel!=null) loginPanel.setVisibility(View.GONE);
         if(appPanel!=null) appPanel.setVisibility(View.GONE);
-        if(playbackControls!=null) playbackControls.setVisibility(View.GONE);
+        if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
         if(playbackState!=null) playbackState.setVisibility(View.GONE);
         if(right!=null) right.setFocusable(false);
         getWindow().getDecorView().setSystemUiVisibility(5894 | 1024 | 512);
@@ -993,7 +995,7 @@ public class MainActivity extends Activity {
         immersivePlayback = false;
         if(playbackState!=null) playbackState.setVisibility(View.VISIBLE);
         if(appPanel!=null && loginPanel!=null && loginPanel.getVisibility()==View.GONE) appPanel.setVisibility(View.VISIBLE);
-        if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
+        if(playbackControls!=null) playbackControls.setVisibility(View.GONE);
         if(right!=null) right.setFocusable(true);
         if(results!=null && results.getChildCount()>0) results.getChildAt(0).requestFocus();
         else if(searchInput!=null) searchInput.requestFocus();
