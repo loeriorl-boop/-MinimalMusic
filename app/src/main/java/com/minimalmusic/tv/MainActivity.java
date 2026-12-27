@@ -21,7 +21,7 @@ import androidx.media3.common.Player;
 import org.json.JSONArray;
 
 public class MainActivity extends Activity {
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final ExecutorService io = Executors.newFixedThreadPool(4);
     private LinearLayout root, right;
     private FrameLayout left, coverFrame;
     private ImageView cover, qr;
@@ -44,9 +44,9 @@ public class MainActivity extends Activity {
     private final Handler progressHandler = new Handler(Looper.getMainLooper());
     private final Runnable progressUpdater = new Runnable() {
         @Override public void run() {
-            if (player != null && player.getDuration() > 0) {
+            if (playbackProgress != null && player != null && player.getDuration() > 0 && !player.isCurrentMediaItemLive()) {
                 int value = (int)(1000L * Math.max(0, player.getCurrentPosition()) / player.getDuration());
-                playbackProgress.setProgress(Math.min(1000, value));
+                playbackProgress.setProgress(Math.max(0, Math.min(1000, value)));
             } else if (playbackProgress != null) playbackProgress.setProgress(0);
             progressHandler.postDelayed(this, 500);
         }
@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
     private String qrKey = "";
     private ScheduledExecutorService poller;
     private int panelColor = 0xff596477;
+    private boolean immersivePlayback = false;
     private final java.util.ArrayList<Long> lyricTimes = new java.util.ArrayList<>();
     private final java.util.ArrayList<String> lyricLines = new java.util.ArrayList<>();
     private TextView lyricDisplay;
@@ -835,28 +836,63 @@ public class MainActivity extends Activity {
             }catch(Exception e){runOnUiThread(()->playbackState.setText("收藏同步失败：请检查登录状态"));}
         });
     }
+    void enterImmersivePlayback() {
+        immersivePlayback = true;
+        if(loginPanel!=null) loginPanel.setVisibility(View.GONE);
+        if(appPanel!=null) appPanel.setVisibility(View.GONE);
+        if(playbackState!=null) playbackState.setVisibility(View.GONE);
+        if(right!=null) right.setFocusable(false);
+        getWindow().getDecorView().setSystemUiVisibility(5894 | 1024 | 512);
+    }
+    void leaveImmersivePlayback() {
+        immersivePlayback = false;
+        if(playbackState!=null) playbackState.setVisibility(View.VISIBLE);
+        if(appPanel!=null && loginPanel!=null && loginPanel.getVisibility()==View.GONE) appPanel.setVisibility(View.VISIBLE);
+        if(right!=null) right.setFocusable(true);
+        if(results!=null && results.getChildCount()>0) results.getChildAt(0).requestFocus();
+    }
+    @Override public void onBackPressed() {
+        if(immersivePlayback) { leaveImmersivePlayback(); return; }
+        super.onBackPressed();
+    }
     void playSong(long id,String name,String singer,String artUrl) {
-        if(id<=0) return; playbackState.setText("正在获取播放地址…");
+        if(id<=0) return;
+        playbackState.setText("正在连接歌曲…");
+        final String base=apiBase;
         io.execute(() -> {
             try {
-                JSONObject response=get(apiBase+"/song/url/v1?id="+id+"&level=standard");
+                JSONObject response=get(base+"/song/url/v1?id="+id+"&level=standard");
                 JSONArray data=response.optJSONArray("data");
                 JSONObject first=data==null||data.length()==0?null:data.optJSONObject(0);
                 String url=first==null?"":first.optString("url","").trim();
                 if(!(url.startsWith("https://")||url.startsWith("http://"))) {
-                    runOnUiThread(() -> playbackState.setText("歌曲暂不可播放（无有效播放地址，可能受版权或接口限制）"));
+                    runOnUiThread(() -> playbackState.setText("歌曲暂无可用播放地址（可能受版权或接口限制）"));
                     return;
                 }
                 runOnUiThread(() -> {
                     try {
-                        if(player==null) player=new ExoPlayer.Builder(this).build();
-                        player.setMediaItem(MediaItem.fromUri(url)); player.prepare(); player.play();
+                        if(player==null) {
+                            player=new ExoPlayer.Builder(this).build();
+                            player.addListener(new Player.Listener() {
+                                @Override public void onPlaybackStateChanged(int state) {
+                                    if(playbackState==null)return;
+                                    if(state==Player.STATE_BUFFERING) playbackState.setText("正在缓冲…");
+                                    else if(state==Player.STATE_READY) playbackState.setText(player!=null&&player.isPlaying()?"正在播放":"已准备就绪");
+                                    else if(state==Player.STATE_ENDED) playbackState.setText("播放结束");
+                                    else if(state==Player.STATE_IDLE) playbackState.setText("播放器待机");
+                                }
+                                @Override public void onPlayerError(androidx.media3.common.PlaybackException error) { playbackState.setText("播放失败："+error.errorCodeName); }
+                                @Override public void onIsPlayingChanged(boolean playing) { if(playbackState!=null) playbackState.setText(playing?"正在播放":"已暂停"); }
+                            });
+                        }
+                        title.setText(name); artist.setText(singer); albumInfo.setText("");
                         playbackProgress.setProgress(0);
-                        title.setText(name); artist.setText(singer); albumInfo.setText(""); playbackState.setText("正在播放 · "+name);
+                        enterImmersivePlayback();
+                        player.stop(); player.setMediaItem(MediaItem.fromUri(url)); player.prepare(); player.play();
                         if(artUrl!=null && artUrl.startsWith("http")) loadArtwork(artUrl);
-                    } catch(Exception e) { playbackState.setText("播放器初始化失败"); }
+                    } catch(Exception e) { playbackState.setText("播放器初始化失败："+e.getClass().getSimpleName()); }
                 });
-            } catch(Exception e) { runOnUiThread(() -> playbackState.setText("获取播放地址失败")); }
+            } catch(Exception e) { runOnUiThread(() -> playbackState.setText("获取播放地址失败："+e.getClass().getSimpleName())); }
         });
     }
     void loadSmallArtwork(String address, ImageView target) {
@@ -918,10 +954,13 @@ public class MainActivity extends Activity {
     }
     JSONObject get(String address) throws Exception {
         HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
-        c.setConnectTimeout(10000); c.setReadTimeout(10000); c.setRequestMethod("GET");
+        c.setConnectTimeout(5000); c.setReadTimeout(8000); c.setRequestMethod("GET");
         String savedCookie=getSharedPreferences("netease_session",MODE_PRIVATE).getString("cookie","");
         if(savedCookie.length()>0) c.setRequestProperty("Cookie",savedCookie);
-        try(InputStream in=c.getInputStream(); ByteArrayOutputStream out=new ByteArrayOutputStream()) {
+        int code=c.getResponseCode();
+        InputStream responseStream=(code>=200 && code<300)?c.getInputStream():c.getErrorStream();
+        if(responseStream==null) throw new IOException("HTTP "+code);
+        try(InputStream in=responseStream; ByteArrayOutputStream out=new ByteArrayOutputStream()) {
             byte[] buf=new byte[4096]; int n; while((n=in.read(buf))!=-1) out.write(buf,0,n);
             String cookie="";
             java.util.List<String> setCookies=c.getHeaderFields().get("Set-Cookie");
