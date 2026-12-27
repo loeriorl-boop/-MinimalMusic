@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
     private final java.util.ArrayList<String> queueArtists = new java.util.ArrayList<>();
     private final java.util.ArrayList<String> queueArts = new java.util.ArrayList<>();
     private int queueIndex = -1;
-    private int repeatMode = Player.REPEAT_MODE_OFF;
+    private int repeatMode = Player.REPEAT_MODE_ALL;
     private TextView playbackState;
     private SeekBar playbackProgress;
     private boolean userSeekingPlayback = false;
@@ -1013,7 +1013,7 @@ public class MainActivity extends Activity {
         if(loginPanel!=null) loginPanel.setVisibility(View.GONE);
         if(appPanel!=null) appPanel.setVisibility(View.GONE);
         if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
-        if(playbackTopSpacer!=null) playbackTopSpacer.setVisibility(View.VISIBLE);
+        if(playbackTopSpacer!=null) playbackTopSpacer.setVisibility(View.GONE);
         if(playbackBottomSpacer!=null) playbackBottomSpacer.setVisibility(View.VISIBLE);
         if(playbackState!=null) playbackState.setVisibility(View.GONE);
         if(right!=null) right.setFocusable(false);
@@ -1104,7 +1104,7 @@ public class MainActivity extends Activity {
         final String base=apiBase;
         io.execute(() -> {
             try {
-                JSONObject response=get(base+"/song/url/v1?id="+id+"&level=standard");
+                JSONObject response=get(base+"/song/url/v1?id="+id+"&level=exhigh");
                 JSONArray data=response.optJSONArray("data");
                 JSONObject first=data==null||data.length()==0?null:data.optJSONObject(0);
                 String url=first==null?"":first.optString("url","").trim();
