@@ -24,7 +24,7 @@ import org.json.JSONArray;
 
 public class MainActivity extends Activity {
     private final ExecutorService io = Executors.newFixedThreadPool(4);
-    private LinearLayout root, right, playbackControls;
+    private LinearLayout root, right, playbackControls, playbackTransport;
     private View playbackSpacer, playbackTopSpacer, playbackBottomSpacer;
     private FrameLayout left, coverFrame;
     private ImageView cover, qr;
@@ -263,7 +263,8 @@ public class MainActivity extends Activity {
         playbackControls.setOrientation(LinearLayout.VERTICAL);
         playbackControls.setVisibility(View.VISIBLE);
         right.addView(playbackControls,new LinearLayout.LayoutParams(-1,-2));
-        LinearLayout transport=new LinearLayout(this);
+        playbackTransport=new LinearLayout(this);
+        LinearLayout transport=playbackTransport;
         transport.setGravity(Gravity.CENTER);
         p=new LinearLayout.LayoutParams(-1,dp(32));p.topMargin=dp(3);p.bottomMargin=dp(2);
         playbackControls.addView(transport,p);
@@ -1241,6 +1242,7 @@ public class MainActivity extends Activity {
         if(albumInfo!=null) albumInfo.setVisibility(View.VISIBLE);
         if(playbackProgress!=null) playbackProgress.setVisibility(View.VISIBLE);
         if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
+        if(playbackTransport!=null) playbackTransport.setVisibility(View.GONE);
         if(playbackTopSpacer!=null) playbackTopSpacer.setVisibility(View.VISIBLE);
         if(playbackBottomSpacer!=null) playbackBottomSpacer.setVisibility(View.VISIBLE);
         if(playbackSpacer!=null) playbackSpacer.setVisibility(View.GONE);
@@ -1258,6 +1260,7 @@ public class MainActivity extends Activity {
         if(playbackProgress!=null) playbackProgress.setVisibility(View.VISIBLE);
         if(appPanel!=null && loginPanel!=null && loginPanel.getVisibility()==View.GONE) appPanel.setVisibility(View.VISIBLE);
         if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
+        if(playbackTransport!=null) playbackTransport.setVisibility(View.VISIBLE);
         if(playbackTopSpacer!=null) playbackTopSpacer.setVisibility(View.GONE);
         if(playbackBottomSpacer!=null) playbackBottomSpacer.setVisibility(View.GONE);
         if(playbackSpacer!=null) playbackSpacer.setVisibility(View.GONE);
