@@ -9,6 +9,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.widget.*;
 import org.json.JSONObject;
 import java.net.*;
@@ -42,6 +44,7 @@ public class MainActivity extends Activity {
     private final java.util.ArrayList<String> queueArts = new java.util.ArrayList<>();
     private int queueIndex = -1;
     private int repeatMode = Player.REPEAT_MODE_ALL;
+    private long currentArtistId=0, currentAlbumId=0;
     private TextView playbackState;
     private SeekBar playbackProgress;
     private boolean userSeekingPlayback = false;
@@ -136,19 +139,19 @@ public class MainActivity extends Activity {
         right.setBackgroundColor(0xfffbfaf7);
         root.addView(right,new LinearLayout.LayoutParams(0,-1,64));
 
-        playbackTopSpacer=new View(this);playbackTopSpacer.setVisibility(View.GONE);
+        playbackTopSpacer=new View(this);playbackTopSpacer.setVisibility(View.VISIBLE);
         right.addView(playbackTopSpacer,new LinearLayout.LayoutParams(1,0,1));
-        TextView now=label("NOW PLAYING",11,0xffc78354);
+        TextView now=label("NOW PLAYING",15,0xffc78354);
         now.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         now.setLetterSpacing(.18f);
         right.addView(now);
-        title=label("等待登录",30,0xff344052);
+        title=label("等待登录",36,0xff344052);
         title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.topMargin=dp(12); right.addView(title,p);
-        artist=label("MinimalMusic",16,0xffc78354);
+        artist=label("MinimalMusic",20,0xffc78354);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);right.addView(artist,p);
-        albumInfo=label("",12,0xffaaa7a0);
+        albumInfo=label("",18,0xffaaa7a0);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(4);right.addView(albumInfo,p);
         artist.setFocusable(true); artist.setClickable(true);
         albumInfo.setFocusable(true); albumInfo.setClickable(true);
@@ -156,7 +159,7 @@ public class MainActivity extends Activity {
         albumInfo.setOnClickListener(v->openCurrentAlbumPage());
         playbackState=label("尚未播放",12,0xff898781);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(12);right.addView(playbackState,p);
-        playbackBottomSpacer=new View(this);playbackBottomSpacer.setVisibility(View.GONE);
+        playbackBottomSpacer=new View(this);playbackBottomSpacer.setVisibility(View.VISIBLE);
         right.addView(playbackBottomSpacer,new LinearLayout.LayoutParams(1,0,1));
         playbackProgress=new SeekBar(this);
         playbackProgress.setMax(1000);
@@ -211,9 +214,9 @@ public class MainActivity extends Activity {
         appPanel.addView(libraryHeading);
         searchInput=new EditText(this);searchInput.setSingleLine(true);searchInput.setTextSize(14);
         searchInput.setHint("搜索歌曲或歌手");
-        p=new LinearLayout.LayoutParams(-1,dp(44));p.topMargin=dp(8);appPanel.addView(searchInput,p);
+        p=new LinearLayout.LayoutParams(-1,dp(34));p.topMargin=dp(4);appPanel.addView(searchInput,p);
         LinearLayout searchRow=new LinearLayout(this);searchRow.setGravity(Gravity.CENTER_VERTICAL);
-        p=new LinearLayout.LayoutParams(-1,dp(42));p.topMargin=dp(5);appPanel.addView(searchRow,p);
+        p=new LinearLayout.LayoutParams(-1,dp(32));p.topMargin=dp(3);appPanel.addView(searchRow,p);
         TextView search=actionText("搜索歌曲");search.setTag("tv_first_focus");searchRow.addView(search,new LinearLayout.LayoutParams(0,-1,1));
         search.setOnClickListener(v->searchSongs());
         TextView features=actionText("音乐库与功能");p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(8);searchRow.addView(features,p);
@@ -225,7 +228,7 @@ public class MainActivity extends Activity {
         results.setFocusable(false);
         results.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         scroll.addView(results);
-        p=new LinearLayout.LayoutParams(-1,0,1);p.topMargin=dp(8);appPanel.addView(scroll,p);
+        p=new LinearLayout.LayoutParams(-1,0,1);p.topMargin=dp(3);appPanel.addView(scroll,p);
 
         TextView logout=label("退出登录",11,0xffaaa7a0);
         p=new LinearLayout.LayoutParams(-2,dp(30));p.topMargin=dp(5);p.gravity=Gravity.RIGHT;appPanel.addView(logout,p);
@@ -753,7 +756,7 @@ public class MainActivity extends Activity {
     void cycleRepeat(int direction){
         if(direction>=0) repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ALL:repeatMode==Player.REPEAT_MODE_ALL?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF;
         else repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ONE:repeatMode==Player.REPEAT_MODE_ONE?Player.REPEAT_MODE_ALL:Player.REPEAT_MODE_OFF;
-        if(player!=null)player.setRepeatMode(repeatMode);
+        if(player!=null)player.setRepeatMode(Player.REPEAT_MODE_OFF);
         if(playbackState!=null)playbackState.setText(repeatMode==Player.REPEAT_MODE_OFF?"循环：关闭":repeatMode==Player.REPEAT_MODE_ALL?"循环：列表":"循环：单曲");
     }
     void showSongQueueActions(long id,String name,String singer,String art){
@@ -810,6 +813,14 @@ public class MainActivity extends Activity {
         }catch(Exception e){runOnUiThread(()->playbackState.setText("歌曲百科暂不可用"));}});
     }
     void openCurrentAlbumPage(){
+        long id=currentAlbumId;if(id<=0){playbackState.setText("专辑链接暂不可用");return;}
+        openNeteasePage("orpheus://album?id="+id,"https://music.163.com/#/album?id="+id);
+    }
+    void openNeteasePage(String deepLink,String webLink){
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(deepLink)));}
+        catch(Exception e){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(webLink)));}catch(Exception ignored){playbackState.setText("无法打开网易云音乐页面");}}
+    }
+    void openCurrentAlbumPageLegacy(){
         long id=currentSongId();if(id<=0)return;
         playbackState.setText("正在打开专辑…");
         io.execute(()->{try{
@@ -831,6 +842,10 @@ public class MainActivity extends Activity {
         }catch(Exception e){runOnUiThread(()->playbackState.setText("专辑页面暂不可用"));}});
     }
     void openCurrentArtist(){
+        long id=currentArtistId;if(id<=0){playbackState.setText("歌手链接暂不可用");return;}
+        openNeteasePage("orpheus://artist?id="+id,"https://music.163.com/#/artist?id="+id);
+    }
+    void openCurrentArtistLegacy(){
         long id=currentSongId();if(id<=0)return;
         playbackState.setText("正在打开艺人…");
         io.execute(()->{try{
@@ -1113,7 +1128,10 @@ public class MainActivity extends Activity {
                     JSONArray detailSongs=detail.optJSONArray("songs");
                     JSONObject detailSong=detailSongs==null?null:detailSongs.optJSONObject(0);
                     JSONObject detailAlbum=detailSong==null?null:detailSong.optJSONObject("al");
-                    if(detailAlbum!=null) albumName=detailAlbum.optString("name","");
+                    if(detailAlbum!=null) { albumName=detailAlbum.optString("name",""); currentAlbumId=detailAlbum.optLong("id"); }
+                    JSONArray detailArtists=detailSong==null?null:detailSong.optJSONArray("ar");
+                    JSONObject firstArtist=detailArtists==null||detailArtists.length()==0?null:detailArtists.optJSONObject(0);
+                    currentArtistId=firstArtist==null?0:firstArtist.optLong("id");
                 } catch(Exception ignored) {}
                 final String currentAlbumName=albumName;
                 JSONArray data=response.optJSONArray("data");
