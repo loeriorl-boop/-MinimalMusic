@@ -208,6 +208,15 @@ public class MainActivity extends Activity {
         TextView retry=actionText("重新获取二维码");
         p=new LinearLayout.LayoutParams(-2,dp(38));p.topMargin=dp(8);loginPanel.addView(retry,p);
         retry.setOnClickListener(v->startLogin());
+        LinearLayout otherLogin=new LinearLayout(this);
+        otherLogin.setOrientation(LinearLayout.HORIZONTAL);
+        p=new LinearLayout.LayoutParams(-1,dp(38));p.topMargin=dp(6);loginPanel.addView(otherLogin,p);
+        TextView phoneLogin=actionText("手机号登录");
+        otherLogin.addView(phoneLogin,new LinearLayout.LayoutParams(0,-1,1));
+        TextView emailLogin=actionText("邮箱登录");
+        LinearLayout.LayoutParams emailLp=new LinearLayout.LayoutParams(0,-1,1);emailLp.leftMargin=dp(8);otherLogin.addView(emailLogin,emailLp);
+        phoneLogin.setOnClickListener(v->showPasswordLogin(false));
+        emailLogin.setOnClickListener(v->showPasswordLogin(true));
 
         appPanel=new LinearLayout(this);
         appPanel.setOrientation(LinearLayout.VERTICAL);
@@ -388,6 +397,56 @@ public class MainActivity extends Activity {
                 poller=Executors.newSingleThreadScheduledExecutor();
                 poller.scheduleAtFixedRate(() -> check(base),3,3,TimeUnit.SECONDS);
             } catch(Exception e) { runOnUiThread(() -> status.setText("获取二维码失败：检查 API 地址和服务状态")); }
+        });
+    }
+    void showPasswordLogin(boolean email) {
+        LinearLayout form=new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20),dp(8),dp(20),0);
+        EditText account=new EditText(this);
+        account.setSingleLine(true);
+        account.setTextSize(16);
+        account.setHint(email?"网易云邮箱地址":"手机号（含国家区号）");
+        form.addView(account,new LinearLayout.LayoutParams(-1,dp(48)));
+        EditText password=new EditText(this);
+        password.setSingleLine(true);
+        password.setTextSize(16);
+        password.setInputType(129);
+        password.setHint("网易云密码");
+        LinearLayout.LayoutParams passLp=new LinearLayout.LayoutParams(-1,dp(48));
+        passLp.topMargin=dp(8);
+        form.addView(password,passLp);
+        new android.app.AlertDialog.Builder(this)
+            .setTitle(email?"邮箱密码登录":"手机号密码登录")
+            .setView(form)
+            .setPositiveButton("登录",(dialog,which)->performPasswordLogin(email,account.getText().toString().trim(),password.getText().toString()))
+            .setNegativeButton("取消",null)
+            .show();
+    }
+    void performPasswordLogin(boolean email,String account,String password) {
+        if(account.isEmpty()||password.isEmpty()){status.setText("请输入账号和密码");return;}
+        status.setText("正在登录网易云音乐…");
+        io.execute(()->{
+            try{
+                String endpoint=email?"/login?email=":"/login/cellphone?phone=";
+                String query=URLEncoder.encode(account,"UTF-8")+"&password="+URLEncoder.encode(password,"UTF-8");
+                JSONObject result=get(apiBase+endpoint+query+"&timestamp="+System.currentTimeMillis());
+                int code=result.optInt("code",0);
+                if(code!=200)throw new IOException(result.optString("message",result.optString("msg","登录未成功，服务端未接受账号信息")));
+                JSONObject accountInfo=get(apiBase+"/user/account");
+                JSONObject profile=accountInfo.optJSONObject("profile");
+                String nickname=profile==null?"网易云账号":profile.optString("nickname","网易云账号");
+                if(profile!=null)accountUid=profile.optLong("userId",0);
+                String name=nickname;
+                runOnUiThread(()->{
+                    getSharedPreferences("netease_session",MODE_PRIVATE).edit().putString("cookie",getSharedPreferences("netease_session",MODE_PRIVATE).getString("cookie","")).apply();
+                    showLoggedIn(name);
+                    status.setText("登录成功："+name);
+                });
+            }catch(Exception e){
+                String message=e.getMessage()==null?"登录失败":e.getMessage();
+                runOnUiThread(()->status.setText("登录失败："+message));
+            }
         });
     }
     void searchSongs() {
