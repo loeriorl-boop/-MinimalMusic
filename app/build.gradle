@@ -40,10 +40,10 @@ android {
 }
 
 
-// Decode the bundled static OFL Bodoni Moda Regular font into assets before Android packaging.
+// Decode the bundled static OFL Playfair Display Regular font into assets before Android packaging.
 def decodePlaybackFont = tasks.register("decodePlaybackFont") {
-    def encodedFont = file("src/main/font-assets/BodoniModa.ttf.b64")
-    def decodedFont = file("src/main/assets/fonts/BodoniModa.ttf")
+    def encodedFont = file("src/main/font-assets/PlayfairDisplay.ttf.b64")
+    def decodedFont = file("src/main/assets/fonts/PlayfairDisplay.ttf")
     inputs.file(encodedFont)
     outputs.file(decodedFont)
     doLast {
