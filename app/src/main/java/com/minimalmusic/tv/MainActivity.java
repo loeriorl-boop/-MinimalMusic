@@ -154,7 +154,6 @@ public class MainActivity extends Activity {
         android.graphics.drawable.LayerDrawable track=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{bg(0xffe6ded2,2),orangeTrack});
         track.setId(0,android.R.id.background);track.setId(1,android.R.id.progress);
         playbackProgress.setProgressDrawable(track);playbackProgress.setIndeterminate(false);playbackProgress.setPadding(0,0,0,0);
-        p=new LinearLayout.LayoutParams(-1,dp(3));p.topMargin=dp(8);right.addView(playbackProgress,p);
         progressHandler.post(progressUpdater);
 
         loginPanel=new LinearLayout(this);
@@ -213,14 +212,16 @@ public class MainActivity extends Activity {
         more.setOnClickListener(v->showSongMore());
         TextView logout=label("退出登录",11,0xffaaa7a0);
         p=new LinearLayout.LayoutParams(-2,dp(30));p.topMargin=dp(5);p.gravity=Gravity.RIGHT;appPanel.addView(logout,p);
+        View playbackSpacer=new View(this);
+        right.addView(playbackSpacer,new LinearLayout.LayoutParams(1,0,1));
         LinearLayout transport=new LinearLayout(this);
         transport.setGravity(Gravity.CENTER);
-        p=new LinearLayout.LayoutParams(-1,dp(38));p.topMargin=dp(5);p.bottomMargin=dp(1);
+        p=new LinearLayout.LayoutParams(-1,dp(42));p.topMargin=dp(5);p.bottomMargin=dp(7);
         right.addView(transport,p);
-        TextView previousTrack=label("上一首",12,0xffaaa7a0);
-        TextView playPause=label("播放 / 暂停",12,0xffaaa7a0);
-        TextView nextTrack=label("下一首",12,0xffaaa7a0);
-        TextView repeatTrack=label("循环",12,0xffaaa7a0);
+        TextView previousTrack=label("⏮",22,0xffaaa7a0);
+        TextView playPause=label("▶ / ⏸",22,0xffaaa7a0);
+        TextView nextTrack=label("⏭",22,0xffaaa7a0);
+        TextView repeatTrack=label("🔁",20,0xffaaa7a0);
         TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack};
         for(int ti=0;ti<transportItems.length;ti++){
             TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);
@@ -237,6 +238,8 @@ public class MainActivity extends Activity {
         playPause.setOnClickListener(v->togglePlayback());
         nextTrack.setOnClickListener(v->playQueueStep(1));
         repeatTrack.setOnClickListener(v->cycleRepeat());
+        playbackProgress.setFocusable(false);
+        p=new LinearLayout.LayoutParams(-1,dp(3));p.bottomMargin=dp(1);right.addView(playbackProgress,p);
 
         logout.setOnClickListener(v->{
             getSharedPreferences("netease_session",MODE_PRIVATE).edit().remove("cookie").remove("saved_at").apply();
@@ -1001,10 +1004,10 @@ public class MainActivity extends Activity {
                     playQueueStep(1);
                     return true;
                 case KeyEvent.KEYCODE_DPAD_LEFT:
-                    cycleRepeat(-1);
+                    seekPlayback(-10000L);
                     return true;
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
-                    cycleRepeat(1);
+                    seekPlayback(10000L);
                     return true;
                 case KeyEvent.KEYCODE_DPAD_CENTER:
                 case KeyEvent.KEYCODE_ENTER:
@@ -1026,6 +1029,13 @@ public class MainActivity extends Activity {
             }
         }
         return super.dispatchKeyEvent(event);
+    }
+    void seekPlayback(long offsetMs){
+        if(player==null || player.getDuration()<=0 || player.isCurrentMediaItemLive()) return;
+        long duration=player.getDuration();
+        long target=Math.max(0L,Math.min(duration,player.getCurrentPosition()+offsetMs));
+        player.seekTo(target);
+        if(playbackProgress!=null) playbackProgress.setProgress((int)(1000L*target/duration));
     }
     void togglePlayback(){if(player!=null){if(player.isPlaying())player.pause();else player.play();}}
     void showPlaybackOptions() {
