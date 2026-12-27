@@ -142,13 +142,13 @@ public class MainActivity extends Activity {
         now.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         now.setLetterSpacing(.18f);
         right.addView(now);
-        title=label("等待登录",36,0xff344052);
+        title=label("等待登录",30,0xff344052);
         title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.topMargin=dp(12); right.addView(title,p);
-        artist=label("MinimalMusic",20,0xffc78354);
+        artist=label("MinimalMusic",16,0xffc78354);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);right.addView(artist,p);
-        albumInfo=label("",16,0xffaaa7a0);
+        albumInfo=label("",12,0xffaaa7a0);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(4);right.addView(albumInfo,p);
         artist.setFocusable(true); artist.setClickable(true);
         albumInfo.setFocusable(true); albumInfo.setClickable(true);
