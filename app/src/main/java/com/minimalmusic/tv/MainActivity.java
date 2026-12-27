@@ -865,6 +865,46 @@ public class MainActivity extends Activity {
         if(immersivePlayback) { leaveImmersivePlayback(); return; }
         super.onBackPressed();
     }
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if(immersivePlayback && event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0) {
+            switch(event.getKeyCode()) {
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                case KeyEvent.KEYCODE_DPAD_UP:
+                    playQueueStep(-1);
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    playQueueStep(1);
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                    if(player!=null) { if(player.isPlaying()) player.pause(); else player.play(); }
+                    return true;
+                case KeyEvent.KEYCODE_MENU:
+                case KeyEvent.KEYCODE_SETTINGS:
+                case KeyEvent.KEYCODE_INFO:
+                    showPlaybackOptions();
+                    return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+    void showPlaybackOptions() {
+        String repeat=repeatMode==Player.REPEAT_MODE_OFF?"循环关闭":repeatMode==Player.REPEAT_MODE_ALL?"列表循环":"单曲循环";
+        String[] options={"上一首","下一首",player!=null&&player.isPlaying()?"暂停":"播放", "播放队列",repeat,"随机播放","更多歌曲信息"};
+        new android.app.AlertDialog.Builder(this).setTitle("播放选项").setItems(options,(dialog,which)->{
+            switch(which) {
+                case 0: playQueueStep(-1); break;
+                case 1: playQueueStep(1); break;
+                case 2: if(player!=null) { if(player.isPlaying()) player.pause(); else player.play(); } break;
+                case 3: showQueue(); break;
+                case 4: cycleRepeat(); break;
+                case 5: if(player!=null) player.setShuffleModeEnabled(!player.getShuffleModeEnabled()); break;
+                case 6: showSongMore(); break;
+            }
+        }).setNegativeButton("关闭",null).show();
+    }
     void playSong(long id,String name,String singer,String artUrl) {
         if(id<=0) return;
         playbackState.setText("正在连接歌曲…");
@@ -888,7 +928,14 @@ public class MainActivity extends Activity {
                                     if(playbackState==null)return;
                                     if(state==Player.STATE_BUFFERING) playbackState.setText("正在缓冲…");
                                     else if(state==Player.STATE_READY) playbackState.setText(player!=null&&player.isPlaying()?"正在播放":"已准备就绪");
-                                    else if(state==Player.STATE_ENDED) playbackState.setText("播放结束");
+                                    else if(state==Player.STATE_ENDED) {
+                                        playbackState.setText("播放结束");
+                                        if(repeatMode==Player.REPEAT_MODE_ALL && !queueIds.isEmpty()) {
+                                            playQueueStep(1);
+                                        } else if(repeatMode==Player.REPEAT_MODE_OFF && queueIndex>=0 && queueIndex<queueIds.size()-1) {
+                                            playQueueStep(1);
+                                        }
+                                    }
                                     else if(state==Player.STATE_IDLE) playbackState.setText("播放器待机");
                                 }
                                 @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
