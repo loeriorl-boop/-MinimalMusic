@@ -48,7 +48,9 @@ def decodePlaybackFont = tasks.register("decodePlaybackFont") {
     outputs.file(decodedFont)
     doLast {
         decodedFont.parentFile.mkdirs()
-        decodedFont.bytes = java.util.Base64.getDecoder().decode(encodedFont.getText("UTF-8").trim())
+        // The font is stored as wrapped Base64 text; ignore line breaks and spaces.
+        def compactBase64 = encodedFont.getText("UTF-8").replaceAll("\\s", "")
+        decodedFont.bytes = java.util.Base64.getDecoder().decode(compactBase64)
     }
 }
 tasks.named("preBuild").configure { dependsOn(decodePlaybackFont) }
