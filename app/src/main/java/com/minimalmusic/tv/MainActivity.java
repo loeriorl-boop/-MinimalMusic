@@ -249,7 +249,7 @@ public class MainActivity extends Activity {
 
         logout.setOnClickListener(v->{
             getSharedPreferences("netease_session",MODE_PRIVATE).edit().remove("cookie").remove("saved_at").apply();
-            appPanel.setVisibility(View.GONE);loginPanel.setVisibility(View.VISIBLE);if(playbackControls!=null)playbackControls.setVisibility(View.GONE);
+            appPanel.setVisibility(View.GONE);loginPanel.setVisibility(View.VISIBLE);if(playbackControls!=null)playbackControls.setVisibility(View.GONE);if(playbackSpacer!=null)playbackSpacer.setVisibility(View.GONE);
             title.setText("等待登录");artist.setText("MinimalMusic");
             status.setText("已退出登录，请重新扫码");qr.setImageDrawable(null);startLogin();
         });
