@@ -392,7 +392,7 @@ public class MainActivity extends Activity {
                         ImageView thumb=new ImageView(this);
                         thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
                         thumb.setBackground(bg(0xffeee9e1,6));
-                        item.addView(thumb,new LinearLayout.LayoutParams(dp(42),dp(42)));
+                        item.addView(thumb,new LinearLayout.LayoutParams(dp(34),dp(34)));
                         if(art.startsWith("http")) loadSmallArtwork(art,thumb);
                         LinearLayout textCol=new LinearLayout(this);
                         textCol.setOrientation(LinearLayout.VERTICAL);
@@ -584,7 +584,7 @@ public class MainActivity extends Activity {
                         LinearLayout row=new LinearLayout(this);
                         row.setOrientation(LinearLayout.HORIZONTAL);
                         row.setGravity(Gravity.CENTER_VERTICAL);
-                        row.setPadding(dp(10),dp(9),dp(10),dp(9));
+                        row.setPadding(dp(8),dp(4),dp(8),dp(4));
                         row.setBackground(bg(0x00000000,8));
                         ImageView thumb=new ImageView(this);
                         thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -617,7 +617,7 @@ public class MainActivity extends Activity {
                             return false;
                         });
                         LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,-2);
-                        rowLp.bottomMargin=dp(5);
+                        rowLp.bottomMargin=dp(1);
                         results.addView(row,rowLp);
                     }
                     playbackState.setText(label+" · "+items.length()+" 项");
@@ -674,10 +674,6 @@ public class MainActivity extends Activity {
     void loadPlaylist(long id,String name) {
         currentPlaylistId=id; currentPlaylistName=name;
         playbackState.setText("正在打开歌单："+name); results.removeAllViews();
-        playlistHeading=label(name,19,0xff344052);
-        playlistHeading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        playlistHeading.setPadding(dp(10),dp(8),dp(10),dp(12));
-        results.addView(playlistHeading,new LinearLayout.LayoutParams(-1,-2));
         io.execute(() -> {
             try {
                 JSONObject response=get(apiBase+"/playlist/track/all?id="+id+"&limit=100");
@@ -685,11 +681,9 @@ public class MainActivity extends Activity {
                 final JSONArray list=songs;
                 runOnUiThread(() -> {
                     results.removeAllViews();
-                    playlistHeading=label(name,19,0xff344052);
-                    playlistHeading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-                    playlistHeading.setPadding(dp(10),dp(8),dp(10),dp(12));
-                    results.addView(playlistHeading,new LinearLayout.LayoutParams(-1,-2));
                     if(list==null || list.length()==0){playbackState.setText("歌单暂无歌曲");return;}
+                    queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIndex=-1;
+                    for(int qi=0;qi<list.length();qi++){JSONObject q=list.optJSONObject(qi);if(q==null)continue;long qid=q.optLong("id");if(qid<=0)continue;String qn=q.optString("name","歌曲");String qaName="";JSONArray qar=q.optJSONArray("ar");if(qar!=null)for(int qj=0;qj<qar.length();qj++){JSONObject qa=qar.optJSONObject(qj);if(qa!=null){if(!qaName.isEmpty())qaName+=" / ";qaName+=qa.optString("name","");}}JSONObject qal=q.optJSONObject("al");queueIds.add(qid);queueNames.add(qn);queueArtists.add(qaName);queueArts.add(qal==null?"":qal.optString("picUrl",""));}
                     for(int i=0;i<list.length();i++){
                         JSONObject song=list.optJSONObject(i);if(song==null)continue;
                         long sid=song.optLong("id");String sn=song.optString("name","歌曲");
@@ -718,7 +712,8 @@ public class MainActivity extends Activity {
                         textCol.addView(artistLine,artistLp);
                         row.addView(textCol,new LinearLayout.LayoutParams(0,-2,1));
                         applyTvFocus(row,false);
-                        row.setOnClickListener(v -> playSong(sid,sn,ss,art));
+                        row.setOnClickListener(v -> {int qi=queueIds.indexOf(sid);if(qi>=0)queueIndex=qi;playSong(sid,sn,ss,art);});
+                        row.setOnLongClickListener(v -> {showSongQueueActions(sid,sn,ss,art);return true;});
                         row.setOnKeyListener((v,keyCode,event)->{
                             if(event.getAction()==KeyEvent.ACTION_UP && (keyCode==KeyEvent.KEYCODE_DPAD_CENTER || keyCode==KeyEvent.KEYCODE_ENTER || keyCode==KeyEvent.KEYCODE_NUMPAD_ENTER)){
                                 v.performClick();return true;
@@ -759,6 +754,12 @@ public class MainActivity extends Activity {
         else repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ONE:repeatMode==Player.REPEAT_MODE_ONE?Player.REPEAT_MODE_ALL:Player.REPEAT_MODE_OFF;
         if(player!=null)player.setRepeatMode(repeatMode);
         if(playbackState!=null)playbackState.setText(repeatMode==Player.REPEAT_MODE_OFF?"循环：关闭":repeatMode==Player.REPEAT_MODE_ALL?"循环：列表":"循环：单曲");
+    }
+    void showSongQueueActions(long id,String name,String singer,String art){
+        new android.app.AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"下一首播放","立即播放"},(d,w)->{
+            if(w==0){int insertAt=queueIndex>=0?Math.min(queueIndex+1,queueIds.size()):0;queueIds.add(insertAt,id);queueNames.add(insertAt,name);queueArtists.add(insertAt,singer);queueArts.add(insertAt,art);playbackState.setText("已加入下一首播放");}
+            else {int pos=queueIds.indexOf(id);if(pos<0){queueIds.add(id);queueNames.add(name);queueArtists.add(singer);queueArts.add(art);pos=queueIds.size()-1;}queueIndex=pos;playSong(id,name,singer,art);}
+        }).setNegativeButton("取消",null).show();
     }
     void showQueue(){
         if(queueNames.isEmpty()){playbackState.setText("播放队列为空");return;}
