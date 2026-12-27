@@ -355,10 +355,18 @@ public class MainActivity extends Activity {
             try {
                 JSONObject account=get(apiBase+"/user/account");
                 JSONObject profile=account.optJSONObject("profile");
-                String nickname=profile==null?"网易云账号":profile.optString("nickname","网易云账号");
-                if(profile!=null) accountUid=profile.optLong("userId",0);
+                if(profile==null) throw new IOException("网易云账号接口未返回有效登录资料");
+                String nickname=profile.optString("nickname","网易云账号");
+                accountUid=profile.optLong("userId",0);
                 runOnUiThread(() -> showLoggedIn(nickname));
-            } catch(Exception e) { runOnUiThread(() -> startLogin()); }
+            } catch(Exception e) {
+                // Keep the saved cookie on transient network/API failures. Do not silently
+                // discard a recoverable session or immediately force a new QR login.
+                runOnUiThread(() -> {
+                    setLoginLayout(true);
+                    status.setText("暂时无法验证已保存的登录状态，登录信息仍保留。请检查网络/API 地址，或点击“重新获取二维码”重新登录。");
+                });
+            }
         });
     }
     void showLoggedIn(String nickname) {
