@@ -22,7 +22,7 @@ import org.json.JSONArray;
 
 public class MainActivity extends Activity {
     private final ExecutorService io = Executors.newFixedThreadPool(4);
-    private LinearLayout root, right;
+    private LinearLayout root, right, playbackControls;
     private FrameLayout left, coverFrame;
     private ImageView cover, qr;
     private TextView status, title, artist, albumInfo;
@@ -167,8 +167,8 @@ public class MainActivity extends Activity {
         serverInput.setHint("网易云 API 地址");
         serverInput.setShowSoftInputOnFocus(false);
         p=new LinearLayout.LayoutParams(-1,dp(42));p.topMargin=dp(8);loginPanel.addView(serverInput,p);
-        qr=new ImageView(this);qr.setScaleType(ImageView.ScaleType.FIT_CENTER);qr.setBackground(bg(0xffffffff,8));
-        p=new LinearLayout.LayoutParams(dp(142),dp(142));p.topMargin=dp(8);loginPanel.addView(qr,p);
+        qr=new ImageView(this);qr.setScaleType(ImageView.ScaleType.FIT_CENTER);qr.setAdjustViewBounds(true);qr.setBackground(bg(0xffffffff,8));qr.setPadding(dp(8),dp(8),dp(8),dp(8));
+        p=new LinearLayout.LayoutParams(dp(190),dp(190));p.topMargin=dp(8);loginPanel.addView(qr,p);
         status=label("正在准备扫码登录…",12,0xffc78354);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(7);loginPanel.addView(status,p);
         TextView retry=actionText("重新获取二维码");
@@ -214,14 +214,18 @@ public class MainActivity extends Activity {
         p=new LinearLayout.LayoutParams(-2,dp(30));p.topMargin=dp(5);p.gravity=Gravity.RIGHT;appPanel.addView(logout,p);
         View playbackSpacer=new View(this);
         right.addView(playbackSpacer,new LinearLayout.LayoutParams(1,0,1));
+        playbackControls=new LinearLayout(this);
+        playbackControls.setOrientation(LinearLayout.VERTICAL);
+        playbackControls.setVisibility(View.GONE);
+        right.addView(playbackControls,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout transport=new LinearLayout(this);
         transport.setGravity(Gravity.CENTER);
-        p=new LinearLayout.LayoutParams(-1,dp(42));p.topMargin=dp(5);p.bottomMargin=dp(7);
-        right.addView(transport,p);
-        TextView previousTrack=label("⏮",22,0xffaaa7a0);
-        TextView playPause=label("▶ / ⏸",22,0xffaaa7a0);
-        TextView nextTrack=label("⏭",22,0xffaaa7a0);
-        TextView repeatTrack=label("🔁",20,0xffaaa7a0);
+        p=new LinearLayout.LayoutParams(-1,dp(32));p.topMargin=dp(3);p.bottomMargin=dp(2);
+        playbackControls.addView(transport,p);
+        TextView previousTrack=label("⏮",16,0xffaaa7a0);
+        TextView playPause=label("▶",16,0xffaaa7a0);
+        TextView nextTrack=label("⏭",16,0xffaaa7a0);
+        TextView repeatTrack=label("↻",17,0xffaaa7a0);
         TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack};
         for(int ti=0;ti<transportItems.length;ti++){
             TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);
@@ -243,7 +247,7 @@ public class MainActivity extends Activity {
 
         logout.setOnClickListener(v->{
             getSharedPreferences("netease_session",MODE_PRIVATE).edit().remove("cookie").remove("saved_at").apply();
-            appPanel.setVisibility(View.GONE);loginPanel.setVisibility(View.VISIBLE);
+            appPanel.setVisibility(View.GONE);loginPanel.setVisibility(View.VISIBLE);if(playbackControls!=null)playbackControls.setVisibility(View.GONE);
             title.setText("等待登录");artist.setText("MinimalMusic");
             status.setText("已退出登录，请重新扫码");qr.setImageDrawable(null);startLogin();
         });
@@ -977,7 +981,7 @@ public class MainActivity extends Activity {
     void enterImmersivePlayback() {
         immersivePlayback = true;
         if(loginPanel!=null) loginPanel.setVisibility(View.GONE);
-        if(appPanel!=null) appPanel.setVisibility(View.GONE);
+        if(appPanel!=null) appPanel.setVisibility(View.GONE);\n        if(playbackControls!=null) playbackControls.setVisibility(View.GONE);
         if(playbackState!=null) playbackState.setVisibility(View.GONE);
         if(right!=null) right.setFocusable(false);
         getWindow().getDecorView().setSystemUiVisibility(5894 | 1024 | 512);
@@ -985,7 +989,7 @@ public class MainActivity extends Activity {
     void leaveImmersivePlayback() {
         immersivePlayback = false;
         if(playbackState!=null) playbackState.setVisibility(View.VISIBLE);
-        if(appPanel!=null && loginPanel!=null && loginPanel.getVisibility()==View.GONE) appPanel.setVisibility(View.VISIBLE);
+        if(appPanel!=null && loginPanel!=null && loginPanel.getVisibility()==View.GONE) appPanel.setVisibility(View.VISIBLE);\n        if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
         if(right!=null) right.setFocusable(true);
         if(results!=null && results.getChildCount()>0) results.getChildAt(0).requestFocus();
         else if(searchInput!=null) searchInput.requestFocus();
@@ -1059,11 +1063,6 @@ public class MainActivity extends Activity {
         final String base=apiBase;
         io.execute(() -> {
             try {
-                JSONObject detail=get(base+"/song/detail?ids="+id);
-                JSONArray detailSongs=detail.optJSONArray("songs");
-                JSONObject detailSong=detailSongs==null?null:detailSongs.optJSONObject(0);
-                JSONObject albumObject=detailSong==null?null:detailSong.optJSONObject("al");
-                final String resolvedAlbum=albumObject==null?"":albumObject.optString("name","");
                 JSONObject response=get(base+"/song/url/v1?id="+id+"&level=standard");
                 JSONArray data=response.optJSONArray("data");
                 JSONObject first=data==null||data.length()==0?null:data.optJSONObject(0);
@@ -1102,7 +1101,7 @@ public class MainActivity extends Activity {
                                 @Override public void onIsPlayingChanged(boolean playing) { if(playbackState!=null) playbackState.setText(playing?"正在播放":"已暂停"); }
                             });
                         }
-                        title.setText(name); artist.setText(singer); albumInfo.setText(resolvedAlbum); albumInfo.setVisibility(resolvedAlbum.isEmpty()?View.GONE:View.VISIBLE);
+                        title.setText(name); artist.setText(singer); albumInfo.setText(""); albumInfo.setVisibility(View.GONE);
                         playbackProgress.setProgress(0);
                         enterImmersivePlayback();
                         advancingAfterEnded=false;
