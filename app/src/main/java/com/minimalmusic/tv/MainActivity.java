@@ -605,6 +605,7 @@ public class MainActivity extends Activity {
                         row.setClickable(true);
                         row.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
                         applyTvFocus(row,false);
+                        row.setOnLongClickListener(v -> {if(sid>0)showSongQueueActions(sid,sn,ss,sa);return true;});
                         row.setOnClickListener(v -> {
                             if(sid<=0){playbackState.setText("此项目暂不能打开");return;}
                             if(endpoint.equals("/recommend/resource") || endpoint.equals("/user/playlist") || endpoint.equals("/toplist")) loadPlaylist(sid,sn);
@@ -1126,6 +1127,7 @@ public class MainActivity extends Activity {
                     try {
                         if(player==null) {
                             player=new ExoPlayer.Builder(this).build();
+                            player.setRepeatMode(repeatMode);
                             player.addListener(new Player.Listener() {
                                 @Override public void onPlaybackStateChanged(int state) {
                                     if(playbackState==null)return;
