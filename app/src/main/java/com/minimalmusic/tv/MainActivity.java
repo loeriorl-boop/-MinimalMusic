@@ -900,7 +900,7 @@ public class MainActivity extends Activity {
             JSONObject song=songs.optJSONObject(i); if(song==null) continue;
             long id=song.optLong("id"); if(id<=0) continue;
             String name=song.optString("name","未知歌曲");
-            JSONArray ar=song.optJSONArray("artists"); String singer="";
+            JSONArray ar=song.optJSONArray("artists"); if(ar==null)ar=song.optJSONArray("ar"); String singer="";
             if(ar!=null) for(int j=0;j<ar.length();j++) {
                 JSONObject a=ar.optJSONObject(j); if(a!=null) { if(!singer.isEmpty()) singer+=" / "; singer+=a.optString("name",""); }
             }
