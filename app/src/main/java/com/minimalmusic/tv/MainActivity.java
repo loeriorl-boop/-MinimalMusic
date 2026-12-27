@@ -325,17 +325,17 @@ public class MainActivity extends Activity {
         appPanel.post(() -> { if(results!=null && results.getChildCount()>0) results.getChildAt(0).requestFocus(); });
     }
     void setLoginLayout(boolean login) {
-        int playbackVisibility=login?View.GONE:View.VISIBLE;
-        if(playbackNow!=null)playbackNow.setVisibility(playbackVisibility);
-        if(title!=null)title.setVisibility(playbackVisibility);
-        if(artist!=null)artist.setVisibility(playbackVisibility);
-        if(albumInfo!=null)albumInfo.setVisibility(playbackVisibility);
-        if(playbackState!=null)playbackState.setVisibility(playbackVisibility);
-        if(playbackProgress!=null)playbackProgress.setVisibility(playbackVisibility);
+        // Login and home screens must not inherit the playback page's weighted spacers.
+        if(playbackNow!=null)playbackNow.setVisibility(View.GONE);
+        if(title!=null)title.setVisibility(View.GONE);
+        if(artist!=null)artist.setVisibility(View.GONE);
+        if(albumInfo!=null)albumInfo.setVisibility(View.GONE);
+        if(playbackState!=null)playbackState.setVisibility(View.GONE);
+        if(playbackProgress!=null)playbackProgress.setVisibility(login?View.GONE:View.VISIBLE);
         if(playbackControls!=null)playbackControls.setVisibility(login?View.GONE:View.VISIBLE);
-        if(playbackTopSpacer!=null)playbackTopSpacer.setVisibility(login?View.GONE:View.VISIBLE);
-        if(playbackBottomSpacer!=null)playbackBottomSpacer.setVisibility(login?View.GONE:View.VISIBLE);
-        if(playbackSpacer!=null)playbackSpacer.setVisibility(login?View.GONE:View.VISIBLE);
+        if(playbackTopSpacer!=null)playbackTopSpacer.setVisibility(View.GONE);
+        if(playbackBottomSpacer!=null)playbackBottomSpacer.setVisibility(View.GONE);
+        if(playbackSpacer!=null)playbackSpacer.setVisibility(View.GONE);
         if(coverFrame!=null)coverFrame.setVisibility(login?View.GONE:View.VISIBLE);
         if(loginPanel!=null)loginPanel.setVisibility(login?View.VISIBLE:View.GONE);
         if(appPanel!=null)appPanel.setVisibility(login?View.GONE:View.VISIBLE);
@@ -1047,20 +1047,32 @@ public class MainActivity extends Activity {
         immersivePlayback = true;
         if(loginPanel!=null) loginPanel.setVisibility(View.GONE);
         if(appPanel!=null) appPanel.setVisibility(View.GONE);
+        if(playbackNow!=null) playbackNow.setVisibility(View.VISIBLE);
+        if(title!=null) title.setVisibility(View.VISIBLE);
+        if(artist!=null) artist.setVisibility(View.VISIBLE);
+        if(albumInfo!=null) albumInfo.setVisibility(View.VISIBLE);
+        if(playbackProgress!=null) playbackProgress.setVisibility(View.VISIBLE);
         if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
-        if(playbackTopSpacer!=null) playbackTopSpacer.setVisibility(View.GONE);
+        if(playbackTopSpacer!=null) playbackTopSpacer.setVisibility(View.VISIBLE);
         if(playbackBottomSpacer!=null) playbackBottomSpacer.setVisibility(View.VISIBLE);
+        if(playbackSpacer!=null) playbackSpacer.setVisibility(View.GONE);
         if(playbackState!=null) playbackState.setVisibility(View.GONE);
         if(right!=null) right.setFocusable(false);
         getWindow().getDecorView().setSystemUiVisibility(5894 | 1024 | 512);
     }
     void leaveImmersivePlayback() {
         immersivePlayback = false;
-        if(playbackState!=null) playbackState.setVisibility(View.VISIBLE);
+        if(playbackNow!=null) playbackNow.setVisibility(View.GONE);
+        if(title!=null) title.setVisibility(View.GONE);
+        if(artist!=null) artist.setVisibility(View.GONE);
+        if(albumInfo!=null) albumInfo.setVisibility(View.GONE);
+        if(playbackState!=null) playbackState.setVisibility(View.GONE);
+        if(playbackProgress!=null) playbackProgress.setVisibility(View.VISIBLE);
         if(appPanel!=null && loginPanel!=null && loginPanel.getVisibility()==View.GONE) appPanel.setVisibility(View.VISIBLE);
         if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
         if(playbackTopSpacer!=null) playbackTopSpacer.setVisibility(View.GONE);
         if(playbackBottomSpacer!=null) playbackBottomSpacer.setVisibility(View.GONE);
+        if(playbackSpacer!=null) playbackSpacer.setVisibility(View.GONE);
         if(right!=null) right.setFocusable(true);
         if(results!=null && results.getChildCount()>0) results.getChildAt(0).requestFocus();
         else if(searchInput!=null) searchInput.requestFocus();
