@@ -551,7 +551,7 @@ public class MainActivity extends Activity {
                         String singer="";
                         if(artists!=null) for(int j=0;j<artists.length();j++){JSONObject a=artists.optJSONObject(j);if(a!=null){if(!singer.isEmpty())singer+=" / ";singer+=a.optString("name","");}}
                         JSONObject album=item.optJSONObject("al");if(album==null)album=item.optJSONObject("album");
-                        String art=album==null?item.optString("picUrl",""):album.optString("picUrl","");
+                        String art=album==null?item.optString("coverImgUrl",item.optString("picUrl","")):album.optString("picUrl",item.optString("coverImgUrl",""));
                         final long sid=id; final String sn=name; final String ss=singer; final String sa=art;
                         LinearLayout row=new LinearLayout(this);
                         row.setOrientation(LinearLayout.HORIZONTAL);
