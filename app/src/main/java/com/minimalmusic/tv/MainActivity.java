@@ -208,6 +208,30 @@ public class MainActivity extends Activity {
         more.setOnClickListener(v->showSongMore());
         TextView logout=label("退出登录",11,0xffaaa7a0);
         p=new LinearLayout.LayoutParams(-2,dp(30));p.topMargin=dp(5);p.gravity=Gravity.RIGHT;appPanel.addView(logout,p);
+        LinearLayout transport=new LinearLayout(this);
+        transport.setGravity(Gravity.CENTER);
+        p=new LinearLayout.LayoutParams(-1,dp(38));p.topMargin=dp(5);p.bottomMargin=dp(1);
+        right.addView(transport,p);
+        TextView previousTrack=label("上一首",12,0xffc78354);
+        TextView playPause=label("播放 / 暂停",12,0xffc78354);
+        TextView nextTrack=label("下一首",12,0xffc78354);
+        TextView repeatTrack=label("循环",12,0xffc78354);
+        TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack};
+        for(int ti=0;ti<transportItems.length;ti++){
+            TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);
+            control.setFocusable(true);control.setClickable(true);
+            control.setPadding(dp(8),0,dp(8),0);
+            control.setOnFocusChangeListener((v,focused)->{
+                v.setBackground(focused?bg(0xffffeadb,6):bg(0x00000000,6));
+                v.setElevation(focused?dp(3):0);
+            });
+            transport.addView(control,new LinearLayout.LayoutParams(0,-1,1));
+        }
+        previousTrack.setOnClickListener(v->playQueueStep(-1));
+        playPause.setOnClickListener(v->togglePlayback());
+        nextTrack.setOnClickListener(v->playQueueStep(1));
+        repeatTrack.setOnClickListener(v->cycleRepeat());
+
         logout.setOnClickListener(v->{
             getSharedPreferences("netease_session",MODE_PRIVATE).edit().remove("cookie").remove("saved_at").apply();
             appPanel.setVisibility(View.GONE);loginPanel.setVisibility(View.VISIBLE);
