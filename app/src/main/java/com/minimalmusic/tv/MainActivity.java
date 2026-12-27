@@ -159,6 +159,7 @@ public class MainActivity extends Activity {
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);loginPanel.addView(loginHint,p);
         serverInput=new EditText(this);serverInput.setSingleLine(true);serverInput.setTextSize(12);
         serverInput.setHint("网易云 API 地址");
+        serverInput.setShowSoftInputOnFocus(false);
         p=new LinearLayout.LayoutParams(-1,dp(42));p.topMargin=dp(8);loginPanel.addView(serverInput,p);
         qr=new ImageView(this);qr.setScaleType(ImageView.ScaleType.FIT_CENTER);qr.setBackground(bg(0xffffffff,8));
         p=new LinearLayout.LayoutParams(dp(142),dp(142));p.topMargin=dp(8);loginPanel.addView(qr,p);
@@ -213,6 +214,10 @@ public class MainActivity extends Activity {
         });
         serverInput.setText(getSharedPreferences("netease_session",MODE_PRIVATE).getString("api_base","https://minimalmusic-netease-api.onrender.com"));
         apiBase=serverInput.getText().toString().trim();
+        getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        loginPanel.setFocusableInTouchMode(true);
+        loginPanel.requestFocus();
+        serverInput.clearFocus();
         qr.postDelayed(()->restoreSessionOrLogin(),500);
     }
     void showFeatureMenu(){
