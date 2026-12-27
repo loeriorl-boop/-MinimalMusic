@@ -156,14 +156,14 @@ public class MainActivity extends Activity {
         right.addView(playbackNow);
         playbackMetadataSpacer=new View(this);
         right.addView(playbackMetadataSpacer,new LinearLayout.LayoutParams(1,0,1));
-        title=label("等待登录",36,0xff344052);
+        title=label("等待登录",44,0xff20334b);
         title.setTypeface(Typeface.SERIF,Typeface.NORMAL);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.topMargin=dp(12); right.addView(title,p);
-        artist=label("MinimalMusic",20,0xffc78354);
+        artist=label("MinimalMusic",24,0xff6f7077);
         artist.setTypeface(Typeface.SERIF,Typeface.NORMAL);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);right.addView(artist,p);
-        albumInfo=label("",18,0xffaaa7a0);
+        albumInfo=label("",15,0xff898781);
         albumInfo.setTypeface(Typeface.DEFAULT,Typeface.NORMAL);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(4);right.addView(albumInfo,p);
         artist.setFocusable(true); artist.setClickable(true);
@@ -392,15 +392,7 @@ public class MainActivity extends Activity {
         int target=Color.rgb((int)(r/n),(int)(g/n),(int)(bl/n));
         left.setBackgroundColor(target);
         panelColor=target;
-        // Match the title to the sampled artwork while keeping it readable on ivory.
-        if(title!=null) {
-            int tr=Color.red(target), tg=Color.green(target), tb=Color.blue(target);
-            int titleColor=Color.rgb(
-                (int)(tr*0.52f+38*0.48f),
-                (int)(tg*0.52f+35*0.48f),
-                (int)(tb*0.52f+31*0.48f));
-            title.setTextColor(titleColor);
-        }
+        if(title!=null) title.setTextColor(0xff20334b);
     }
     void startLogin() {
         String base=serverInput.getText().toString().trim().replaceAll("/+$","");
@@ -1427,7 +1419,7 @@ public class MainActivity extends Activity {
                                 @Override public void onIsPlayingChanged(boolean playing) { if(playbackState!=null) playbackState.setText(playing?"正在播放":"已暂停"); }
                             });
                         }
-                        title.setText(name); artist.setText(singer); albumInfo.setText(currentAlbumName); albumInfo.setVisibility(currentAlbumName.isEmpty()?View.GONE:View.VISIBLE);
+                        title.setText(name); artist.setText(singer); albumInfo.setText(currentAlbumName.toUpperCase(java.util.Locale.ROOT)); albumInfo.setVisibility(currentAlbumName.isEmpty()?View.GONE:View.VISIBLE);
                         playbackProgress.setProgress(0);
                         advancingAfterEnded=false;
                         player.stop(); player.setMediaItem(MediaItem.fromUri(url)); player.prepare(); player.play();
