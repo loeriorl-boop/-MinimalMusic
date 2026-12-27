@@ -216,16 +216,17 @@ public class MainActivity extends Activity {
         transport.setGravity(Gravity.CENTER);
         p=new LinearLayout.LayoutParams(-1,dp(38));p.topMargin=dp(5);p.bottomMargin=dp(1);
         right.addView(transport,p);
-        TextView previousTrack=label("上一首",12,0xffc78354);
-        TextView playPause=label("播放 / 暂停",12,0xffc78354);
-        TextView nextTrack=label("下一首",12,0xffc78354);
-        TextView repeatTrack=label("循环",12,0xffc78354);
+        TextView previousTrack=label("上一首",12,0xffaaa7a0);
+        TextView playPause=label("播放 / 暂停",12,0xffaaa7a0);
+        TextView nextTrack=label("下一首",12,0xffaaa7a0);
+        TextView repeatTrack=label("循环",12,0xffaaa7a0);
         TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack};
         for(int ti=0;ti<transportItems.length;ti++){
             TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);
             control.setFocusable(true);control.setClickable(true);
             control.setPadding(dp(8),0,dp(8),0);
             control.setOnFocusChangeListener((v,focused)->{
+                ((TextView)v).setTextColor(focused?0xffc78354:0xffaaa7a0);
                 v.setBackground(focused?bg(0xffffeadb,6):bg(0x00000000,6));
                 v.setElevation(focused?dp(3):0);
             });
