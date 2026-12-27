@@ -444,6 +444,19 @@ public class MainActivity extends Activity {
         io.execute(() -> {
             try {
                 JSONObject response=get(apiBase+requestPath);
+                if(endpoint.equals("/likelist")) {
+                    JSONArray ids=response.optJSONArray("ids");
+                    if(ids==null) ids=response.optJSONArray("data");
+                    if(ids!=null && ids.length()>0) {
+                        StringBuilder joined=new StringBuilder();
+                        for(int i=0;i<ids.length();i++) {
+                            Object value=ids.opt(i);
+                            long songId=value instanceof JSONObject?((JSONObject)value).optLong("id"):ids.optLong(i);
+                            if(songId>0){if(joined.length()>0)joined.append(",");joined.append(songId);}
+                        }
+                        if(joined.length()>0) response=get(apiBase+"/song/detail?ids="+joined);
+                    }
+                }
                 JSONArray array=null;
                 String[] keys={"dailySongs","recommend","playlist","playlists","songs","list","records","artists","albums","data"};
                 for(String key:keys) {
@@ -470,14 +483,34 @@ public class MainActivity extends Activity {
                         JSONObject album=item.optJSONObject("al");if(album==null)album=item.optJSONObject("album");
                         String art=album==null?item.optString("picUrl",""):album.optString("picUrl","");
                         final long sid=id; final String sn=name; final String ss=singer; final String sa=art;
-                        TextView row=label(name+(singer.isEmpty()?"":"  ·  "+singer),14,0xff20334b);
-                        row.setPadding(dp(5),dp(8),dp(5),dp(8));row.setFocusable(true);
+                        LinearLayout row=new LinearLayout(this);
+                        row.setOrientation(LinearLayout.HORIZONTAL);
+                        row.setGravity(Gravity.CENTER_VERTICAL);
+                        row.setPadding(dp(10),dp(9),dp(10),dp(9));
+                        row.setBackground(bg(0x00000000,8));
+                        ImageView thumb=new ImageView(this);
+                        thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                        thumb.setBackground(bg(0xffeee9e1,6));
+                        row.addView(thumb,new LinearLayout.LayoutParams(dp(42),dp(42)));
+                        if(sa.startsWith("http")) loadSmallArtwork(sa,thumb);
+                        LinearLayout textCol=new LinearLayout(this);
+                        textCol.setOrientation(LinearLayout.VERTICAL);
+                        textCol.setPadding(dp(13),0,0,0);
+                        TextView songTitle=label(name,15,0xff20334b);
+                        TextView songArtist=label(singer.isEmpty()?"":singer,12,0xff99948b);
+                        textCol.addView(songTitle);
+                        LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);
+                        artistLp.topMargin=dp(3);textCol.addView(songArtist,artistLp);
+                        row.addView(textCol,new LinearLayout.LayoutParams(0,-2,1));
+                        applyTvFocus(row,false);
                         row.setOnClickListener(v -> {
                             if(sid<=0){playbackState.setText("此项目暂不能打开");return;}
                             if(endpoint.equals("/recommend/resource") || endpoint.equals("/user/playlist") || endpoint.equals("/toplist")) loadPlaylist(sid,sn);
                             else playSong(sid,sn,ss,sa);
                         });
-                        results.addView(row,new LinearLayout.LayoutParams(-1,-2));
+                        LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,-2);
+                        rowLp.bottomMargin=dp(5);
+                        results.addView(row,rowLp);
                     }
                     playbackState.setText(label+" · "+items.length()+" 项");
                 });
@@ -780,6 +813,18 @@ public class MainActivity extends Activity {
                     } catch(Exception e) { playbackState.setText("播放器初始化失败"); }
                 });
             } catch(Exception e) { runOnUiThread(() -> playbackState.setText("获取播放地址失败")); }
+        });
+    }
+    void loadSmallArtwork(String address, ImageView target) {
+        io.execute(() -> {
+            try {
+                HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
+                c.setConnectTimeout(8000); c.setReadTimeout(8000);
+                Bitmap b;
+                try(InputStream in=c.getInputStream()){b=BitmapFactory.decodeStream(in);}
+                finally{c.disconnect();}
+                if(b!=null) runOnUiThread(() -> target.setImageBitmap(b));
+            } catch(Exception ignored) {}
         });
     }
     void loadArtwork(String address) {
