@@ -1017,6 +1017,35 @@ public class MainActivity extends Activity {
             runOnUiThread(()->showEmbeddedArtistPage(name,tracks,albums));
         }catch(Exception e){runOnUiThread(()->playbackState.setText("歌手页面暂不可用"));}});
     }
+    void showEmbeddedArtistPage(String name,JSONArray tracks,JSONArray albums){
+        showEmbeddedMusicPage(name,"歌手",tracks);
+        if(albums==null || albums.length()==0)return;
+        TextView heading=label("专辑",16,0xff344052);
+        heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,dp(38));hp.topMargin=dp(12);
+        results.addView(heading,hp);
+        for(int i=0;i<albums.length();i++){
+            JSONObject album=albums.optJSONObject(i);if(album==null)continue;
+            long albumId=album.optLong("id");
+            String albumName=album.optString("name","未知专辑");
+            LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);row.setPadding(dp(8),dp(8),dp(6),dp(8));
+            row.addView(label(albumName,14,0xff20334b));
+            row.setFocusable(true);row.setClickable(true);applyTvFocus(row,false);
+            row.setOnClickListener(v->openArtistAlbum(albumId));
+            results.addView(row,new LinearLayout.LayoutParams(-1,-2));
+            View line=new View(this);line.setBackgroundColor(0xffeee9e1);results.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
+        }
+    }
+    void openArtistAlbum(long albumId){
+        if(albumId<=0)return;
+        io.execute(()->{try{
+            JSONObject response=get(apiBase+"/album?id="+albumId);
+            JSONObject album=response.optJSONObject("album");
+            JSONArray tracks=album==null?null:album.optJSONArray("songs");
+            String name=album==null?"专辑":album.optString("name","专辑");
+            runOnUiThread(()->showEmbeddedMusicPage(name,"专辑",tracks));
+        }catch(Exception e){runOnUiThread(()->playbackState.setText("专辑暂不可用"));}});
+    }
     void openCurrentAlbumPage(){
         long id=currentSongId(); if(id<=0)return;
         playbackState.setText("正在加载专辑页面…");
