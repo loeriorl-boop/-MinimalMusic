@@ -26,7 +26,9 @@ public class MainActivity extends Activity {
     private View playbackSpacer, playbackTopSpacer, playbackBottomSpacer;
     private FrameLayout left, coverFrame;
     private ImageView cover, qr;
-    private TextView status, title, artist, albumInfo;
+    private TextView status, title, artist, albumInfo, playlistHeading;
+    private String currentLibraryLabel="我的歌单", currentLibraryEndpoint="/user/playlist", currentPlaylistName="";
+    private long currentPlaylistId=0;
     private EditText serverInput, searchInput;
     private TextView loginHeading;
     private Button startLoginButton;
@@ -140,13 +142,13 @@ public class MainActivity extends Activity {
         now.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         now.setLetterSpacing(.18f);
         right.addView(now);
-        title=label("等待登录",30,0xff344052);
+        title=label("等待登录",36,0xff344052);
         title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.topMargin=dp(12); right.addView(title,p);
-        artist=label("MinimalMusic",16,0xffc78354);
+        artist=label("MinimalMusic",20,0xffc78354);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);right.addView(artist,p);
-        albumInfo=label("",12,0xffaaa7a0);
+        albumInfo=label("",16,0xffaaa7a0);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(4);right.addView(albumInfo,p);
         artist.setFocusable(true); artist.setClickable(true);
         albumInfo.setFocusable(true); albumInfo.setClickable(true);
@@ -225,16 +227,6 @@ public class MainActivity extends Activity {
         scroll.addView(results);
         p=new LinearLayout.LayoutParams(-1,0,1);p.topMargin=dp(8);appPanel.addView(scroll,p);
 
-        LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER_VERTICAL);
-        p=new LinearLayout.LayoutParams(-1,dp(46));p.topMargin=dp(8);appPanel.addView(controls,p);
-        TextView previous=label("⏮",16,0xffaaa7a0);previous.setGravity(Gravity.CENTER);previous.setFocusable(true);previous.setClickable(true);applyTvFocus(previous,false);controls.addView(previous,new LinearLayout.LayoutParams(0,-1,1));
-        previous.setOnClickListener(v->playQueueStep(-1));
-        TextView play=label("▶",16,0xffaaa7a0);play.setGravity(Gravity.CENTER);play.setFocusable(true);play.setClickable(true);applyTvFocus(play,false);p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(7);controls.addView(play,p);
-        play.setOnClickListener(v->{if(player!=null){if(player.isPlaying())player.pause();else player.play();}});
-        TextView next=label("⏭",16,0xffaaa7a0);next.setGravity(Gravity.CENTER);next.setFocusable(true);next.setClickable(true);applyTvFocus(next,false);p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(7);controls.addView(next,p);
-        next.setOnClickListener(v->playQueueStep(1));
-        TextView more=label("⋯",20,0xffaaa7a0);more.setGravity(Gravity.CENTER);more.setFocusable(true);more.setClickable(true);applyTvFocus(more,false);p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(7);controls.addView(more,p);
-        more.setOnClickListener(v->showSongMore());
         TextView logout=label("退出登录",11,0xffaaa7a0);
         p=new LinearLayout.LayoutParams(-2,dp(30));p.topMargin=dp(5);p.gravity=Gravity.RIGHT;appPanel.addView(logout,p);
         playbackSpacer=new View(this);
@@ -536,6 +528,8 @@ public class MainActivity extends Activity {
         });
     }
     void loadLibrary(String label,String endpoint) {
+        currentLibraryLabel=label; currentLibraryEndpoint=endpoint;
+        currentPlaylistId=0; currentPlaylistName="";
         String path=endpoint;
         if(endpoint.equals("/user/playlist") || endpoint.equals("/likelist") || endpoint.equals("/user/record")) {
             if(accountUid<=0) { playbackState.setText("账号资料尚未读取，请重新登录"); return; }
@@ -678,7 +672,12 @@ public class MainActivity extends Activity {
         }catch(Exception e){runOnUiThread(()->playbackState.setText("读取歌单失败"));}});
     }
     void loadPlaylist(long id,String name) {
+        currentPlaylistId=id; currentPlaylistName=name;
         playbackState.setText("正在打开歌单："+name); results.removeAllViews();
+        playlistHeading=label(name,19,0xff344052);
+        playlistHeading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        playlistHeading.setPadding(dp(10),dp(8),dp(10),dp(12));
+        results.addView(playlistHeading,new LinearLayout.LayoutParams(-1,-2));
         io.execute(() -> {
             try {
                 JSONObject response=get(apiBase+"/playlist/track/all?id="+id+"&limit=100");
@@ -686,6 +685,10 @@ public class MainActivity extends Activity {
                 final JSONArray list=songs;
                 runOnUiThread(() -> {
                     results.removeAllViews();
+                    playlistHeading=label(name,19,0xff344052);
+                    playlistHeading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+                    playlistHeading.setPadding(dp(10),dp(8),dp(10),dp(12));
+                    results.addView(playlistHeading,new LinearLayout.LayoutParams(-1,-2));
                     if(list==null || list.length()==0){playbackState.setText("歌单暂无歌曲");return;}
                     for(int i=0;i<list.length();i++){
                         JSONObject song=list.optJSONObject(i);if(song==null)continue;
@@ -1029,6 +1032,8 @@ public class MainActivity extends Activity {
     }
     @Override public void onBackPressed() {
         if(immersivePlayback) { leaveImmersivePlayback(); return; }
+        if(currentPlaylistId>0) { loadLibrary(currentLibraryLabel,currentLibraryEndpoint); return; }
+        if(appPanel!=null && appPanel.getVisibility()==View.VISIBLE) { showFeatureMenu(); return; }
         super.onBackPressed();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
@@ -1093,6 +1098,9 @@ public class MainActivity extends Activity {
     void playSong(long id,String name,String singer,String artUrl) {
         if(id<=0) return;
         playbackState.setText("正在连接歌曲…");
+        title.setText(name);
+        artist.setText(singer);
+        albumInfo.setText("");
         final String base=apiBase;
         io.execute(() -> {
             try {
