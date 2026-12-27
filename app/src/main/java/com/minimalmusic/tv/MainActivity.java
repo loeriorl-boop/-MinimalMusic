@@ -356,11 +356,38 @@ public class MainActivity extends Activity {
                         long id=song.optLong("id"); String name=song.optString("name","未知歌曲");
                         JSONArray ar=song.optJSONArray("artists"); String singer="";
                         if(ar!=null) for(int j=0;j<ar.length();j++) { JSONObject a=ar.optJSONObject(j); if(a!=null){if(!singer.isEmpty())singer+=" / "; singer+=a.optString("name","");} }
-                        final long songId=id; final String songName=name; final String songArtist=singer;
                         JSONObject album=song.optJSONObject("album");
                         final String art=album==null?"":album.optString("picUrl","");
-                        TextView item=label(name+"  ·  "+singer,15,0xff20334b); item.setPadding(dp(4),dp(10),dp(4),dp(10)); applyTvFocus(item,false);
-                        item.setOnClickListener(v -> setSearchQueue(songs, queuePosition)); results.addView(item,new LinearLayout.LayoutParams(-1,-2));
+                        LinearLayout item=new LinearLayout(this);
+                        item.setOrientation(LinearLayout.HORIZONTAL);
+                        item.setGravity(Gravity.CENTER_VERTICAL);
+                        item.setPadding(dp(10),dp(9),dp(10),dp(9));
+                        item.setBackground(bg(0x00000000,8));
+                        ImageView thumb=new ImageView(this);
+                        thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                        thumb.setBackground(bg(0xffeee9e1,6));
+                        item.addView(thumb,new LinearLayout.LayoutParams(dp(42),dp(42)));
+                        if(art.startsWith("http")) loadSmallArtwork(art,thumb);
+                        LinearLayout textCol=new LinearLayout(this);
+                        textCol.setOrientation(LinearLayout.VERTICAL);
+                        textCol.setPadding(dp(13),0,0,0);
+                        textCol.addView(label(name,15,0xff20334b));
+                        TextView artistLine=label(singer,12,0xff99948b);
+                        LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);
+                        artistLp.topMargin=dp(3); textCol.addView(artistLine,artistLp);
+                        item.addView(textCol,new LinearLayout.LayoutParams(0,-2,1));
+                        item.setFocusable(true); item.setClickable(true);
+                        item.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+                        applyTvFocus(item,false);
+                        item.setOnClickListener(v -> setSearchQueue(songs, queuePosition));
+                        item.setOnKeyListener((v,keyCode,event)->{
+                            if(event.getAction()==KeyEvent.ACTION_UP && (keyCode==KeyEvent.KEYCODE_DPAD_CENTER || keyCode==KeyEvent.KEYCODE_ENTER || keyCode==KeyEvent.KEYCODE_NUMPAD_ENTER)){
+                                v.performClick(); return true;
+                            }
+                            return false;
+                        });
+                        LinearLayout.LayoutParams itemLp=new LinearLayout.LayoutParams(-1,-2);
+                        itemLp.bottomMargin=dp(5); results.addView(item,itemLp);
                     }
                     playbackState.setText("找到 "+songs.length()+" 首歌曲，点击曲目播放");
                 });
