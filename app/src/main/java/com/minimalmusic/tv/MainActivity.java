@@ -150,8 +150,10 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.topMargin=dp(12); right.addView(title,p);
         artist=label("MinimalMusic",20,0xffc78354);
+        artist.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);right.addView(artist,p);
         albumInfo=label("",18,0xffaaa7a0);
+        albumInfo.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(4);right.addView(albumInfo,p);
         artist.setFocusable(true); artist.setClickable(true);
         albumInfo.setFocusable(true); albumInfo.setClickable(true);
@@ -209,10 +211,12 @@ public class MainActivity extends Activity {
         appPanel.setOrientation(LinearLayout.VERTICAL);
         appPanel.setVisibility(View.GONE);
         p=new LinearLayout.LayoutParams(-1,0,1);p.topMargin=dp(18);right.addView(appPanel,p);
-        TextView libraryHeading=label("音乐",19,0xff344052);
-        libraryHeading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        appPanel.addView(libraryHeading);
-        searchInput=new EditText(this);searchInput.setSingleLine(true);searchInput.setTextSize(14);
+        playlistHeading=label("音乐",19,0xff344052);
+        playlistHeading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        appPanel.addView(playlistHeading);
+        searchInput=new EditText(this);searchInput.setSingleLine(true);searchInput.setTextSize(12);
+        searchInput.setPadding(dp(6),0,dp(6),0);
+        searchInput.setEllipsize(android.text.TextUtils.TruncateAt.END);
         searchInput.setHint("搜索歌曲或歌手");
         p=new LinearLayout.LayoutParams(-1,dp(34));p.topMargin=dp(4);appPanel.addView(searchInput,p);
         LinearLayout searchRow=new LinearLayout(this);searchRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -551,6 +555,7 @@ public class MainActivity extends Activity {
     void loadLibrary(String label,String endpoint) {
         currentLibraryLabel=label; currentLibraryEndpoint=endpoint;
         currentPlaylistId=0; currentPlaylistName="";
+        if(playlistHeading!=null)playlistHeading.setText(label);
         String path=endpoint;
         if(endpoint.equals("/user/playlist") || endpoint.equals("/likelist") || endpoint.equals("/user/record")) {
             if(accountUid<=0) { playbackState.setText("账号资料尚未读取，请重新登录"); return; }
@@ -695,6 +700,7 @@ public class MainActivity extends Activity {
     }
     void loadPlaylist(long id,String name) {
         currentPlaylistId=id; currentPlaylistName=name;
+        if(playlistHeading!=null)playlistHeading.setText(name);
         playbackState.setText("正在打开歌单："+name); results.removeAllViews();
         io.execute(() -> {
             try {
@@ -831,8 +837,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){runOnUiThread(()->playbackState.setText("歌曲百科暂不可用"));}});
     }
     void openCurrentAlbumPage(){
-        long id=currentAlbumId;if(id<=0){playbackState.setText("专辑链接暂不可用");return;}
-        openNeteasePage("orpheus://album?id="+id,"https://music.163.com/#/album?id="+id);
+        openCurrentAlbumPageLegacy();
     }
     void openNeteasePage(String deepLink,String webLink){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(deepLink)));}
@@ -860,8 +865,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){runOnUiThread(()->playbackState.setText("专辑页面暂不可用"));}});
     }
     void openCurrentArtist(){
-        long id=currentArtistId;if(id<=0){playbackState.setText("歌手链接暂不可用");return;}
-        openNeteasePage("orpheus://artist?id="+id,"https://music.163.com/#/artist?id="+id);
+        openCurrentArtistLegacy();
     }
     void openCurrentArtistLegacy(){
         long id=currentSongId();if(id<=0)return;
@@ -1053,7 +1057,7 @@ public class MainActivity extends Activity {
         if(albumInfo!=null) albumInfo.setVisibility(View.VISIBLE);
         if(playbackProgress!=null) playbackProgress.setVisibility(View.VISIBLE);
         if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
-        if(playbackTopSpacer!=null) playbackTopSpacer.setVisibility(View.VISIBLE);
+        if(playbackTopSpacer!=null) playbackTopSpacer.setVisibility(View.GONE);
         if(playbackBottomSpacer!=null) playbackBottomSpacer.setVisibility(View.VISIBLE);
         if(playbackSpacer!=null) playbackSpacer.setVisibility(View.GONE);
         if(playbackState!=null) playbackState.setVisibility(View.GONE);
@@ -1204,7 +1208,6 @@ public class MainActivity extends Activity {
                         }
                         title.setText(name); artist.setText(singer); albumInfo.setText(currentAlbumName); albumInfo.setVisibility(currentAlbumName.isEmpty()?View.GONE:View.VISIBLE);
                         playbackProgress.setProgress(0);
-                        enterImmersivePlayback();
                         advancingAfterEnded=false;
                         player.stop(); player.setMediaItem(MediaItem.fromUri(url)); player.prepare(); player.play();
                         if(artUrl!=null && artUrl.startsWith("http")) loadArtwork(artUrl);
