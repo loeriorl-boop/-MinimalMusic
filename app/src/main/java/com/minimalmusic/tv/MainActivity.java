@@ -445,7 +445,7 @@ public class MainActivity extends Activity {
             try {
                 JSONObject response=get(apiBase+requestPath);
                 JSONArray array=null;
-                String[] keys={"dailySongs","recommend","playlists","songs","list","records","artists","albums","data"};
+                String[] keys={"dailySongs","recommend","playlist","playlists","songs","list","records","artists","albums","data"};
                 for(String key:keys) {
                     Object value=response.opt(key);
                     if(value instanceof JSONArray) { array=(JSONArray)value; break; }
