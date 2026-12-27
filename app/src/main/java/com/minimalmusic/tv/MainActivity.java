@@ -1028,21 +1028,37 @@ public class MainActivity extends Activity {
     }
     void showEmbeddedArtistPage(String name,JSONArray tracks,JSONArray albums){
         showEmbeddedMusicPage(name,"歌手",tracks);
-        if(albums==null || albums.length()==0)return;
-        TextView heading=label("专辑",16,0xff344052);
+        TextView heading=label("专辑与发行作品",16,0xff344052);
         heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,dp(38));hp.topMargin=dp(12);
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,dp(38));hp.topMargin=dp(14);
         results.addView(heading,hp);
+        if(albums==null || albums.length()==0){
+            results.addView(label("暂时没有可显示的专辑",12,0xff99948b),new LinearLayout.LayoutParams(-1,dp(30)));
+            return;
+        }
         for(int i=0;i<albums.length();i++){
             JSONObject album=albums.optJSONObject(i);if(album==null)continue;
             long albumId=album.optLong("id");
             String albumName=album.optString("name","未知专辑");
-            LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);row.setPadding(dp(8),dp(8),dp(6),dp(8));
-            row.addView(label(albumName,14,0xff20334b));
-            row.setFocusable(true);row.setClickable(true);applyTvFocus(row,false);
+            String artwork=album.optString("picUrl",album.optString("blurPicUrl",""));
+            long publishTime=album.optLong("publishTime",0);
+            String year=publishTime>0?new java.text.SimpleDateFormat("yyyy",java.util.Locale.US).format(new java.util.Date(publishTime)):"";
+            int songCount=album.optInt("size",0);
+            String meta=(year.isEmpty()?"":year+"  ·  ")+(songCount>0?songCount+" 首":"专辑");
+            LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(9),dp(8),dp(9),dp(8));row.setBackground(bg(0xfff4f0e9,8));
+            ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.CENTER_CROP);art.setBackground(bg(0xffe7e1d8,6));
+            row.addView(art,new LinearLayout.LayoutParams(dp(58),dp(58)));
+            if(artwork.startsWith("http"))loadSmallArtwork(artwork,art);
+            LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);info.setPadding(dp(12),0,0,0);
+            TextView albumTitle=label(albumName,14,0xff20334b);albumTitle.setMaxLines(2);albumTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            info.addView(albumTitle);
+            TextView albumMeta=label(meta,11,0xff99948b);
+            LinearLayout.LayoutParams metaLp=new LinearLayout.LayoutParams(-1,-2);metaLp.topMargin=dp(4);info.addView(albumMeta,metaLp);
+            row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+            row.setFocusable(true);row.setClickable(true);row.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);applyTvFocus(row,false);
             row.setOnClickListener(v->{embeddedBackStack.add(()->showEmbeddedArtistPage(name,tracks,albums));openArtistAlbum(albumId);});
-            results.addView(row,new LinearLayout.LayoutParams(-1,-2));
-            View line=new View(this);line.setBackgroundColor(0xffeee9e1);results.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
+            LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,-2);rowLp.bottomMargin=dp(7);results.addView(row,rowLp);
         }
     }
     JSONArray fetchAlbumTracks(long albumId) throws Exception {
@@ -1335,6 +1351,8 @@ public class MainActivity extends Activity {
         if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
         if(playbackTransport!=null) playbackTransport.setVisibility(View.VISIBLE);
         if(playbackTopSpacer!=null) playbackTopSpacer.setVisibility(View.GONE);
+        // This weighted spacer must be hidden when returning to the home/library layout.
+        if(playbackMetadataSpacer!=null) playbackMetadataSpacer.setVisibility(View.GONE);
         if(playbackBottomSpacer!=null) playbackBottomSpacer.setVisibility(View.GONE);
         if(playbackSpacer!=null) playbackSpacer.setVisibility(View.GONE);
         if(right!=null) right.setFocusable(true);
