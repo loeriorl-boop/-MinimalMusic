@@ -314,7 +314,7 @@ public class MainActivity extends Activity {
                         JSONObject song=songs.optJSONObject(i); if(song==null) continue;
                         long id=song.optLong("id"); String name=song.optString("name","未知歌曲");
                         JSONArray ar=song.optJSONArray("artists"); String singer="";
-                        if(ar!=null) for(int j=0;j<ar.length();j++) { if(j>0)singer+=" / "; singer+=ar.optJSONObject(j).optString("name",""); }
+                        if(ar!=null) for(int j=0;j<ar.length();j++) { JSONObject a=ar.optJSONObject(j); if(a!=null){if(!singer.isEmpty())singer+=" / "; singer+=a.optString("name","");} }
                         final long songId=id; final String songName=name; final String songArtist=singer;
                         JSONObject album=song.optJSONObject("album");
                         final String art=album==null?"":album.optString("picUrl","");
@@ -842,8 +842,11 @@ public class MainActivity extends Activity {
                 JSONObject response=get(apiBase+"/song/url/v1?id="+id+"&level=standard");
                 JSONArray data=response.optJSONArray("data");
                 JSONObject first=data==null||data.length()==0?null:data.optJSONObject(0);
-                String url=first==null?"":first.optString("url","");
-                if(url.isEmpty()) { runOnUiThread(() -> playbackState.setText("歌曲暂不可播放（版权或接口限制）")); return; }
+                String url=first==null?"":first.optString("url","").trim();
+                if(!(url.startsWith("https://")||url.startsWith("http://"))) {
+                    runOnUiThread(() -> playbackState.setText("歌曲暂不可播放（无有效播放地址，可能受版权或接口限制）"));
+                    return;
+                }
                 runOnUiThread(() -> {
                     try {
                         if(player==null) player=new ExoPlayer.Builder(this).build();
@@ -861,8 +864,10 @@ public class MainActivity extends Activity {
             try {
                 HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
                 c.setConnectTimeout(8000); c.setReadTimeout(8000);
+                BitmapFactory.Options options=new BitmapFactory.Options();
+                options.inSampleSize=4;
                 Bitmap b;
-                try(InputStream in=c.getInputStream()){b=BitmapFactory.decodeStream(in);}
+                try(InputStream in=c.getInputStream()){b=BitmapFactory.decodeStream(in,null,options);}
                 finally{c.disconnect();}
                 if(b!=null) runOnUiThread(() -> target.setImageBitmap(b));
             } catch(Exception ignored) {}
@@ -873,8 +878,10 @@ public class MainActivity extends Activity {
             try {
                 HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
                 c.setConnectTimeout(10000); c.setReadTimeout(10000);
+                BitmapFactory.Options options=new BitmapFactory.Options();
+                options.inSampleSize=2;
                 Bitmap b;
-                try(InputStream in=c.getInputStream()) { b=BitmapFactory.decodeStream(in); }
+                try(InputStream in=c.getInputStream()) { b=BitmapFactory.decodeStream(in,null,options); }
                 finally { c.disconnect(); }
                 if(b!=null) runOnUiThread(() -> { cover.setImageBitmap(b); extractColor(b); });
             } catch(Exception ignored) { }
