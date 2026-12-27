@@ -138,7 +138,7 @@ public class MainActivity extends Activity {
         title.setTypeface(Typeface.SERIF,Typeface.BOLD);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.topMargin=dp(12); right.addView(title,p);
-        artist=label("MinimalMusic",14,0xffc78354);
+        artist=label("MinimalMusic",16,0xffc78354);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);right.addView(artist,p);
         albumInfo=label("",12,0xffaaa7a0);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(4);right.addView(albumInfo,p);
