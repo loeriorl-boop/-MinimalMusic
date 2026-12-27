@@ -49,7 +49,7 @@ def decodePlaybackFont = tasks.register("decodePlaybackFont") {
     doLast {
         decodedFont.parentFile.mkdirs()
         // The font is stored as wrapped Base64 text; ignore line breaks and spaces.
-        def compactBase64 = encodedFont.getText("UTF-8").replaceAll("\\s", "")
+        def compactBase64 = encodedFont.readLines("UTF-8").join("")
         decodedFont.bytes = java.util.Base64.getDecoder().decode(compactBase64)
     }
 }
