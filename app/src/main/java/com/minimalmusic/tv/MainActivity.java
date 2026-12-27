@@ -296,7 +296,6 @@ public class MainActivity extends Activity {
     void showLoggedIn(String nickname) {
         if(loginPanel!=null) loginPanel.setVisibility(View.GONE);
         if(appPanel!=null) appPanel.setVisibility(View.VISIBLE);
-        if(playbackSpacer!=null) playbackSpacer.setVisibility(View.VISIBLE);
         title.setText("准备好听音乐了吗？");
         artist.setText(nickname);
         playbackState.setText("已连接网易云音乐 · 正在读取我的歌单");
@@ -994,7 +993,6 @@ public class MainActivity extends Activity {
         immersivePlayback = false;
         if(playbackState!=null) playbackState.setVisibility(View.VISIBLE);
         if(appPanel!=null && loginPanel!=null && loginPanel.getVisibility()==View.GONE) appPanel.setVisibility(View.VISIBLE);
-        if(playbackSpacer!=null && loginPanel!=null && loginPanel.getVisibility()==View.GONE) playbackSpacer.setVisibility(View.VISIBLE);
         if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
         if(right!=null) right.setFocusable(true);
         if(results!=null && results.getChildCount()>0) results.getChildAt(0).requestFocus();
