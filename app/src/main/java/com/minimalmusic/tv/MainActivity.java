@@ -23,7 +23,7 @@ import org.json.JSONArray;
 public class MainActivity extends Activity {
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     private LinearLayout root, right, playbackControls;
-    private View playbackSpacer;
+    private View playbackSpacer, playbackTopSpacer, playbackBottomSpacer;
     private FrameLayout left, coverFrame;
     private ImageView cover, qr;
     private TextView status, title, artist, albumInfo;
@@ -124,6 +124,8 @@ public class MainActivity extends Activity {
         cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
         cover.setImageBitmap(sampleCover());
         coverFrame.addView(cover,new FrameLayout.LayoutParams(-1,-1));
+        coverFrame.setFocusable(true);coverFrame.setClickable(true);
+        coverFrame.setOnClickListener(v->{if(accountUid>0)enterImmersivePlayback();});
         extractColor(sampleCover());
 
         right=new LinearLayout(this);
@@ -132,6 +134,8 @@ public class MainActivity extends Activity {
         right.setBackgroundColor(0xfffbfaf7);
         root.addView(right,new LinearLayout.LayoutParams(0,-1,64));
 
+        playbackTopSpacer=new View(this);playbackTopSpacer.setVisibility(View.GONE);
+        right.addView(playbackTopSpacer,new LinearLayout.LayoutParams(1,0,1));
         TextView now=label("NOW PLAYING",11,0xffc78354);
         now.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         now.setLetterSpacing(.18f);
@@ -150,6 +154,8 @@ public class MainActivity extends Activity {
         albumInfo.setOnClickListener(v->openCurrentAlbumPage());
         playbackState=label("尚未播放",12,0xff898781);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(12);right.addView(playbackState,p);
+        playbackBottomSpacer=new View(this);playbackBottomSpacer.setVisibility(View.GONE);
+        right.addView(playbackBottomSpacer,new LinearLayout.LayoutParams(1,0,1));
         playbackProgress=new SeekBar(this);
         playbackProgress.setMax(1000);
         android.graphics.drawable.ClipDrawable orangeTrack=new android.graphics.drawable.ClipDrawable(bg(0xffc78354,2),Gravity.LEFT,android.graphics.drawable.ClipDrawable.HORIZONTAL);
@@ -221,15 +227,13 @@ public class MainActivity extends Activity {
 
         LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER_VERTICAL);
         p=new LinearLayout.LayoutParams(-1,dp(46));p.topMargin=dp(8);appPanel.addView(controls,p);
-        TextView previous=actionText("⏮");controls.addView(previous,new LinearLayout.LayoutParams(0,-1,1));
+        TextView previous=label("⏮",16,0xffaaa7a0);previous.setGravity(Gravity.CENTER);previous.setFocusable(true);previous.setClickable(true);applyTvFocus(previous,false);controls.addView(previous,new LinearLayout.LayoutParams(0,-1,1));
         previous.setOnClickListener(v->playQueueStep(-1));
-        TextView play=actionText("▶");p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(7);controls.addView(play,p);
+        TextView play=label("▶",16,0xffaaa7a0);play.setGravity(Gravity.CENTER);play.setFocusable(true);play.setClickable(true);applyTvFocus(play,false);p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(7);controls.addView(play,p);
         play.setOnClickListener(v->{if(player!=null){if(player.isPlaying())player.pause();else player.play();}});
-        TextView next=actionText("⏭");p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(7);controls.addView(next,p);
+        TextView next=label("⏭",16,0xffaaa7a0);next.setGravity(Gravity.CENTER);next.setFocusable(true);next.setClickable(true);applyTvFocus(next,false);p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(7);controls.addView(next,p);
         next.setOnClickListener(v->playQueueStep(1));
-        TextView more=actionText("⋯");
-        more.setTextSize(20);
-        GradientDrawable moreCircle=bg(0xfff1e9df,24); moreCircle.setStroke(dp(1),0xffd8c9b8); more.setBackground(moreCircle);p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(7);controls.addView(more,p);
+        TextView more=label("⋯",20,0xffaaa7a0);more.setGravity(Gravity.CENTER);more.setFocusable(true);more.setClickable(true);applyTvFocus(more,false);p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(7);controls.addView(more,p);
         more.setOnClickListener(v->showSongMore());
         TextView logout=label("退出登录",11,0xffaaa7a0);
         p=new LinearLayout.LayoutParams(-2,dp(30));p.topMargin=dp(5);p.gravity=Gravity.RIGHT;appPanel.addView(logout,p);
@@ -238,7 +242,7 @@ public class MainActivity extends Activity {
         right.addView(playbackSpacer,new LinearLayout.LayoutParams(1,0,1));
         playbackControls=new LinearLayout(this);
         playbackControls.setOrientation(LinearLayout.VERTICAL);
-        playbackControls.setVisibility(View.GONE);
+        playbackControls.setVisibility(View.VISIBLE);
         right.addView(playbackControls,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout transport=new LinearLayout(this);
         transport.setGravity(Gravity.CENTER);
@@ -265,7 +269,7 @@ public class MainActivity extends Activity {
         nextTrack.setOnClickListener(v->playQueueStep(1));
         repeatTrack.setOnClickListener(v->cycleRepeat());
         playbackProgress.setFocusable(true);
-        p=new LinearLayout.LayoutParams(-1,dp(3));p.bottomMargin=dp(1);playbackControls.addView(playbackProgress,p);
+        p=new LinearLayout.LayoutParams(-1,dp(3));p.bottomMargin=dp(1);playbackControls.addView(playbackProgress,0,p);
 
         logout.setOnClickListener(v->{
             getSharedPreferences("netease_session",MODE_PRIVATE).edit().remove("cookie").remove("saved_at").apply();
@@ -316,6 +320,7 @@ public class MainActivity extends Activity {
     void showLoggedIn(String nickname) {
         if(loginPanel!=null) loginPanel.setVisibility(View.GONE);
         if(appPanel!=null) appPanel.setVisibility(View.VISIBLE);
+        if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
         title.setText("准备好听音乐了吗？");
         artist.setText(nickname);
         playbackState.setText("已连接网易云音乐 · 正在读取我的歌单");
@@ -1005,6 +1010,8 @@ public class MainActivity extends Activity {
         if(loginPanel!=null) loginPanel.setVisibility(View.GONE);
         if(appPanel!=null) appPanel.setVisibility(View.GONE);
         if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
+        if(playbackTopSpacer!=null) playbackTopSpacer.setVisibility(View.VISIBLE);
+        if(playbackBottomSpacer!=null) playbackBottomSpacer.setVisibility(View.VISIBLE);
         if(playbackState!=null) playbackState.setVisibility(View.GONE);
         if(right!=null) right.setFocusable(false);
         getWindow().getDecorView().setSystemUiVisibility(5894 | 1024 | 512);
@@ -1013,7 +1020,9 @@ public class MainActivity extends Activity {
         immersivePlayback = false;
         if(playbackState!=null) playbackState.setVisibility(View.VISIBLE);
         if(appPanel!=null && loginPanel!=null && loginPanel.getVisibility()==View.GONE) appPanel.setVisibility(View.VISIBLE);
-        if(playbackControls!=null) playbackControls.setVisibility(View.GONE);
+        if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
+        if(playbackTopSpacer!=null) playbackTopSpacer.setVisibility(View.GONE);
+        if(playbackBottomSpacer!=null) playbackBottomSpacer.setVisibility(View.GONE);
         if(right!=null) right.setFocusable(true);
         if(results!=null && results.getChildCount()>0) results.getChildAt(0).requestFocus();
         else if(searchInput!=null) searchInput.requestFocus();
