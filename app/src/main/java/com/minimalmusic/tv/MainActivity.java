@@ -160,20 +160,12 @@ public class MainActivity extends Activity {
         right.addView(playbackMetadataSpacer,new LinearLayout.LayoutParams(1,0,1));
         title=label("等待登录",54,0xff142d46);
         Typeface displaySerif;
-        if (android.os.Build.VERSION.SDK_INT >= 26) {
-            try {
-                displaySerif=Typeface.createFromAsset(getAssets(),"fonts/BodoniModa.ttf");
-            } catch (RuntimeException fontError) {
-                displaySerif=Typeface.create("serif",Typeface.NORMAL);
-            }
-        } else {
-            // Android 7.x cannot reliably apply variable-font optical-size axes.
+        try {
+            displaySerif=Typeface.createFromAsset(getAssets(),"fonts/PlayfairDisplay.ttf");
+        } catch (RuntimeException fontError) {
             displaySerif=Typeface.create("serif",Typeface.NORMAL);
         }
         title.setTypeface(displaySerif,Typeface.NORMAL);
-        if (android.os.Build.VERSION.SDK_INT >= 26 && displaySerif!=null) {
-            title.setFontVariationSettings("'opsz' 72, 'wght' 400");
-        }
         title.setIncludeFontPadding(false);
         title.setMaxLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -182,10 +174,6 @@ public class MainActivity extends Activity {
         p.topMargin=dp(12); right.addView(title,p);
         artist=label("MinimalMusic",27,0xff6f7077);
         artist.setTypeface(displaySerif,Typeface.NORMAL);
-        if (android.os.Build.VERSION.SDK_INT >= 26 && displaySerif!=null) {
-            artist.setFontVariationSettings("'opsz' 48, 'wght' 400");
-        }
-        artist.setLetterSpacing(0f);
         artist.setIncludeFontPadding(false);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);right.addView(artist,p);
         albumInfo=label("",16,0xff898781);
