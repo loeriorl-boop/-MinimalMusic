@@ -5,7 +5,8 @@
         android:label="MinimalMusic"
         android:icon="@drawable/ic_launcher"
         android:roundIcon="@drawable/ic_launcher"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="true"
+        android:allowBackup="true">
         <activity
             android:name=".MainActivity"
             android:screenOrientation="landscape"
