@@ -158,16 +158,24 @@ public class MainActivity extends Activity {
         right.addView(playbackNow);
         playbackMetadataSpacer=new View(this);
         right.addView(playbackMetadataSpacer,new LinearLayout.LayoutParams(1,0,1));
-        title=label("等待登录",50,0xff20334b);
-        title.setTypeface(Typeface.create("serif",Typeface.NORMAL));
+        title=label("等待登录",54,0xff142d46);
+        Typeface displaySerif;
+        try {
+            // Bodoni Moda matches the high-contrast editorial serif in now-playing.png.
+            displaySerif=Typeface.createFromAsset(getAssets(),"fonts/BodoniModa.ttf");
+        } catch (RuntimeException fontError) {
+            displaySerif=Typeface.create("serif",Typeface.NORMAL);
+        }
+        title.setTypeface(displaySerif,Typeface.NORMAL);
         title.setIncludeFontPadding(false);
         title.setMaxLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setLetterSpacing(-0.025f);
+        title.setLetterSpacing(-0.01f);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.topMargin=dp(12); right.addView(title,p);
         artist=label("MinimalMusic",27,0xff6f7077);
-        artist.setTypeface(Typeface.create("serif",Typeface.NORMAL));
+        artist.setTypeface(displaySerif,Typeface.NORMAL);
+        artist.setLetterSpacing(0f);
         artist.setIncludeFontPadding(false);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);right.addView(artist,p);
         albumInfo=label("",16,0xff898781);
