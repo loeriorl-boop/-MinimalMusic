@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
     private final java.util.ArrayList<String> queueArtists = new java.util.ArrayList<>();
     private final java.util.ArrayList<String> queueArts = new java.util.ArrayList<>();
     private int queueIndex = -1;
+    private final java.util.ArrayList<Runnable> embeddedBackStack = new java.util.ArrayList<>();
     private int repeatMode = Player.REPEAT_MODE_ALL;
     private long currentArtistId=0, currentAlbumId=0;
     private TextView playbackState;
@@ -1006,7 +1007,7 @@ public class MainActivity extends Activity {
             JSONObject albumData=albumResponse.optJSONObject("artist");
             JSONArray albums=albumData==null?albumResponse.optJSONArray("hotAlbums"):albumData.optJSONArray("hotAlbums");
             String name=first.optString("name","歌手");
-            runOnUiThread(()->showEmbeddedArtistPage(name,tracks,albums));
+            runOnUiThread(()->{embeddedBackStack.clear();showEmbeddedArtistPage(name,tracks,albums);});
         }catch(Exception e){runOnUiThread(()->playbackState.setText("歌手页面暂不可用"));}});
     }
     void showEmbeddedArtistPage(String name,JSONArray tracks,JSONArray albums){
@@ -1023,7 +1024,7 @@ public class MainActivity extends Activity {
             LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);row.setPadding(dp(8),dp(8),dp(6),dp(8));
             row.addView(label(albumName,14,0xff20334b));
             row.setFocusable(true);row.setClickable(true);applyTvFocus(row,false);
-            row.setOnClickListener(v->openArtistAlbum(albumId));
+            row.setOnClickListener(v->{embeddedBackStack.add(()->showEmbeddedArtistPage(name,tracks,albums));openArtistAlbum(albumId);});
             results.addView(row,new LinearLayout.LayoutParams(-1,-2));
             View line=new View(this);line.setBackgroundColor(0xffeee9e1);results.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
         }
@@ -1055,6 +1056,14 @@ public class MainActivity extends Activity {
             runOnUiThread(()->showEmbeddedMusicPage(name,"专辑",tracks));
         }catch(Exception e){runOnUiThread(()->playbackState.setText("专辑页面暂不可用"));}});
     }
+    void navigateEmbeddedBack(){
+        if(!embeddedBackStack.isEmpty()){
+            Runnable previous=embeddedBackStack.remove(embeddedBackStack.size()-1);
+            previous.run();
+        }else{
+            enterImmersivePlayback();
+        }
+    }
     void showEmbeddedMusicPage(String name,String kind,JSONArray tracks){
         immersivePlayback=false;
         if(playbackNow!=null)playbackNow.setVisibility(View.GONE);
@@ -1071,10 +1080,10 @@ public class MainActivity extends Activity {
         if(coverFrame!=null)coverFrame.setVisibility(View.VISIBLE);
         playlistHeading.setText(name);
         results.removeAllViews();
-        TextView back=actionText("‹ 返回音乐");
+        TextView back=actionText("‹ 返回");
         LinearLayout.LayoutParams backLp=new LinearLayout.LayoutParams(-2,dp(34)); backLp.bottomMargin=dp(8);
         results.addView(back,backLp);
-        back.setOnClickListener(v->loadLibrary(currentLibraryLabel,currentLibraryEndpoint));
+        back.setOnClickListener(v->navigateEmbeddedBack());
         TextView subtitle=label(kind+" · "+(tracks==null?0:tracks.length())+" 首歌曲",12,0xff99948b);
         results.addView(subtitle,new LinearLayout.LayoutParams(-1,dp(30)));
         if(tracks==null||tracks.length()==0){
