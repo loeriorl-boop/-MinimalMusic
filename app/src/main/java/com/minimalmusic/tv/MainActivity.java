@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
     }
     LinearLayout loginPanel, appPanel;
     Button logoutButton;
-    void applyTvFocus(TextView v, boolean button) {
+    void applyTvFocus(View v, boolean button) {
         v.setFocusable(true);
         v.setFocusableInTouchMode(false);
         v.setClickable(true);
@@ -85,12 +85,12 @@ public class MainActivity extends Activity {
                 d.setStroke(dp(2),0xffc78354);
                 v.setBackground(d);
                 v.setElevation(dp(7));
-                v.setTextColor(0xff754322);
+                if(v instanceof TextView) ((TextView)v).setTextColor(0xff754322);
                 v.setScaleX(1.025f); v.setScaleY(1.025f);
             } else {
                 v.setBackground(button?bg(0xfff1e9df,9):bg(0x00000000,6));
                 v.setElevation(0);
-                v.setTextColor(button?0xffc78354:0xff20334b);
+                if(v instanceof TextView) ((TextView)v).setTextColor(button?0xffc78354:0xff20334b);
                 v.setScaleX(1f); v.setScaleY(1f);
             }
         });
