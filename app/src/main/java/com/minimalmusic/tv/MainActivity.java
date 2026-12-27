@@ -131,6 +131,7 @@ public class MainActivity extends Activity {
         root.addView(right,new LinearLayout.LayoutParams(0,-1,64));
 
         TextView now=label("NOW PLAYING",11,0xffc78354);
+        now.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         now.setLetterSpacing(.18f);
         right.addView(now);
         title=label("等待登录",30,0xff344052);
