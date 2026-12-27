@@ -10,8 +10,8 @@ android {
         applicationId 'com.minimalmusic.tv'
         minSdk 23
         targetSdk 28
-        versionCode 9
-        versionName '1.8'
+        versionCode 10
+        versionName '1.9'
     }
 
     // Keep both legacy v1 and v2 signatures for Android 7.1 compatibility.
@@ -38,6 +38,20 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+
+// Decode the bundled OFL Bodoni Moda variable font into assets before Android packaging.
+def decodePlaybackFont = tasks.register("decodePlaybackFont") {
+    def encodedFont = file("src/main/font-assets/BodoniModa.ttf.b64")
+    def decodedFont = file("src/main/assets/fonts/BodoniModa.ttf")
+    inputs.file(encodedFont)
+    outputs.file(decodedFont)
+    doLast {
+        decodedFont.parentFile.mkdirs()
+        decodedFont.bytes = java.util.Base64.getDecoder().decode(encodedFont.getText("UTF-8").trim())
+    }
+}
+tasks.named("preBuild").configure { dependsOn(decodePlaybackFont) }
 
 dependencies {
     implementation 'androidx.media3:media3-exoplayer:1.5.1'
