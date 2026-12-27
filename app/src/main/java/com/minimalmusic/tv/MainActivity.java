@@ -356,8 +356,8 @@ public class MainActivity extends Activity {
                         long id=song.optLong("id"); String name=song.optString("name","未知歌曲");
                         JSONArray ar=song.optJSONArray("artists"); String singer="";
                         if(ar!=null) for(int j=0;j<ar.length();j++) { JSONObject a=ar.optJSONObject(j); if(a!=null){if(!singer.isEmpty())singer+=" / "; singer+=a.optString("name","");} }
-                        JSONObject album=song.optJSONObject("album");
-                        final String art=album==null?"":album.optString("picUrl","");
+                        JSONObject album=song.optJSONObject("album"); if(album==null) album=song.optJSONObject("al");
+                        final String art=album==null?song.optString("picUrl",song.optString("coverImgUrl","")):album.optString("picUrl",album.optString("blurPicUrl",""));
                         LinearLayout item=new LinearLayout(this);
                         item.setOrientation(LinearLayout.HORIZONTAL);
                         item.setGravity(Gravity.CENTER_VERTICAL);
@@ -551,7 +551,7 @@ public class MainActivity extends Activity {
                         String singer="";
                         if(artists!=null) for(int j=0;j<artists.length();j++){JSONObject a=artists.optJSONObject(j);if(a!=null){if(!singer.isEmpty())singer+=" / ";singer+=a.optString("name","");}}
                         JSONObject album=item.optJSONObject("al");if(album==null)album=item.optJSONObject("album");
-                        String art=album==null?item.optString("coverImgUrl",item.optString("picUrl","")):album.optString("picUrl",item.optString("coverImgUrl",""));
+                        String art=album==null?item.optString("coverImgUrl",item.optString("picUrl",item.optString("cover",""))):album.optString("picUrl",album.optString("blurPicUrl",item.optString("coverImgUrl","")));
                         final long sid=id; final String sn=name; final String ss=singer; final String sa=art;
                         LinearLayout row=new LinearLayout(this);
                         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -723,7 +723,27 @@ public class MainActivity extends Activity {
         if(player!=null)player.setRepeatMode(repeatMode);
         if(playbackState!=null)playbackState.setText(repeatMode==Player.REPEAT_MODE_OFF?"循环：关闭":repeatMode==Player.REPEAT_MODE_ALL?"循环：列表":"循环：单曲");
     }
-    void showQueue(){if(queueNames.isEmpty()){playbackState.setText("播放队列为空");return;}new android.app.AlertDialog.Builder(this).setTitle("播放队列").setItems(queueNames.toArray(new String[0]),(d,w)->{queueIndex=w;playSong(queueIds.get(w),queueNames.get(w),queueArtists.get(w),queueArts.get(w));}).setNegativeButton("关闭",null).show();}
+    void showQueue(){
+        if(queueNames.isEmpty()){playbackState.setText("播放队列为空");return;}
+        LinearLayout list=new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("播放队列").setView(list).setNegativeButton("关闭",null).create();
+        for(int i=0;i<queueNames.size();i++){
+            final int position=i;
+            LinearLayout row=new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(10),dp(8),dp(10),dp(8)); row.setFocusable(true); row.setClickable(true);
+            ImageView imageView=new ImageView(this); imageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            imageView.setBackground(bg(0xffeee9e1,6)); row.addView(imageView,new LinearLayout.LayoutParams(dp(42),dp(42)));
+            String artwork=queueArts.get(i); if(artwork!=null && !artwork.isEmpty()) loadSmallArtwork(artwork,imageView);
+            LinearLayout labels=new LinearLayout(this); labels.setOrientation(LinearLayout.VERTICAL); labels.setPadding(dp(12),0,0,0);
+            labels.addView(label(queueNames.get(i),14,0xff20334b));
+            labels.addView(label(queueArtists.get(i),12,0xff99948b));
+            row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+            applyTvFocus(row,false);
+            row.setOnClickListener(v->{queueIndex=position;playSong(queueIds.get(position),queueNames.get(position),queueArtists.get(position),queueArts.get(position));dialog.dismiss();});
+            list.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        }
+        dialog.show();
+    }
     void showSongMore(){
         new android.app.AlertDialog.Builder(this).setTitle("当前歌曲")
             .setItems(new String[]{"歌曲百科","专辑信息","播放相似歌曲"},(d,w)->{
@@ -1084,17 +1104,37 @@ public class MainActivity extends Activity {
         });
     }
     void loadSmallArtwork(String address, ImageView target) {
+        if(address==null || address.trim().isEmpty()) return;
         io.execute(() -> {
+            HttpURLConnection connection=null;
             try {
-                HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
-                c.setConnectTimeout(8000); c.setReadTimeout(8000);
+                String imageUrl=address.trim().replace("http://","https://");
+                connection=(HttpURLConnection)new URL(imageUrl).openConnection();
+                connection.setConnectTimeout(10000); connection.setReadTimeout(10000);
+                connection.setInstanceFollowRedirects(true);
+                connection.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 7.1.2) AppleWebKit/537.36 Chrome/96.0 Mobile Safari/537.36");
+                connection.setRequestProperty("Referer","https://music.163.com/");
+                connection.connect();
+                if(connection.getResponseCode()<200 || connection.getResponseCode()>=300) throw new IOException("image http "+connection.getResponseCode());
                 BitmapFactory.Options options=new BitmapFactory.Options();
                 options.inSampleSize=4;
-                Bitmap b;
-                try(InputStream in=c.getInputStream()){b=BitmapFactory.decodeStream(in,null,options);}
-                finally{c.disconnect();}
-                if(b!=null) runOnUiThread(() -> target.setImageBitmap(b));
-            } catch(Exception ignored) {}
+                Bitmap bitmap;
+                try(InputStream in=connection.getInputStream()){bitmap=BitmapFactory.decodeStream(in,null,options);}
+                if(bitmap!=null) runOnUiThread(() -> target.setImageBitmap(bitmap));
+            } catch(Exception ignored) {
+                if(address.startsWith("https://")) {
+                    try {
+                        HttpURLConnection fallback=(HttpURLConnection)new URL(address.replace("https://","http://")).openConnection();
+                        fallback.setConnectTimeout(8000); fallback.setReadTimeout(8000);
+                        fallback.setRequestProperty("User-Agent","Mozilla/5.0");
+                        BitmapFactory.Options options=new BitmapFactory.Options(); options.inSampleSize=4;
+                        Bitmap bitmap;
+                        try(InputStream in=fallback.getInputStream()){bitmap=BitmapFactory.decodeStream(in,null,options);}
+                        finally{fallback.disconnect();}
+                        if(bitmap!=null) runOnUiThread(() -> target.setImageBitmap(bitmap));
+                    } catch(Exception ignoredAgain) {}
+                }
+            } finally { if(connection!=null) connection.disconnect(); }
         });
     }
     void loadArtwork(String address) {
