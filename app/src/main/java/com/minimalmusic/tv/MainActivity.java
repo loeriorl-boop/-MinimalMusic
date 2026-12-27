@@ -221,26 +221,20 @@ public class MainActivity extends Activity {
         qr.postDelayed(()->restoreSessionOrLogin(),500);
     }
     void showFeatureMenu(){
-        String[] names={"每日推荐","推荐歌单","我的歌单","我喜欢的","听歌排行","排行榜","私人 FM","新专辑","热门歌手","播客","搜索 MV","歌单管理","歌词","歌曲评论","播放队列","循环模式","随机播放"};
+        String[] names={"刷新我的歌单","我喜欢的","听歌排行","歌单管理","歌词","歌曲评论","播放队列","循环模式","随机播放","播客","搜索 MV"};
         new android.app.AlertDialog.Builder(this).setTitle("音乐库").setItems(names,(d,w)->{
             switch(w){
-                case 0:loadLibrary("每日推荐","/recommend/songs");break;
-                case 1:loadLibrary("推荐歌单","/recommend/resource");break;
-                case 2:loadLibrary("我的歌单","/user/playlist");break;
-                case 3:loadLibrary("我喜欢的","/likelist");break;
-                case 4:loadLibrary("听歌排行","/user/record");break;
-                case 5:loadLibrary("排行榜","/toplist");break;
-                case 6:loadLibrary("私人 FM","/personal_fm");break;
-                case 7:loadLibrary("新专辑","/top/album?limit=30");break;
-                case 8:loadLibrary("热门歌手","/top/artists?limit=30");break;
+                case 0:loadLibrary("我的歌单","/user/playlist");break;
+                case 1:loadLibrary("我喜欢的","/likelist");break;
+                case 2:loadLibrary("听歌排行","/user/record");break;
+                case 3:showPlaylistManager();break;
+                case 4:showCurrentLyrics();break;
+                case 5:showCurrentComments();break;
+                case 6:showQueue();break;
+                case 7:cycleRepeat();break;
+                case 8:if(player!=null)player.setShuffleModeEnabled(!player.getShuffleModeEnabled());break;
                 case 9:searchPodcasts();break;
                 case 10:searchMvs();break;
-                case 11:showPlaylistManager();break;
-                case 12:showCurrentLyrics();break;
-                case 13:showCurrentComments();break;
-                case 14:showQueue();break;
-                case 15:cycleRepeat();break;
-                case 16:if(player!=null)player.setShuffleModeEnabled(!player.getShuffleModeEnabled());break;
             }
         }).setNegativeButton("关闭",null).show();
     }
@@ -263,10 +257,9 @@ public class MainActivity extends Activity {
         if(appPanel!=null) appPanel.setVisibility(View.VISIBLE);
         title.setText("准备好听音乐了吗？");
         artist.setText(nickname);
-        playbackState.setText("已连接网易云音乐 · 搜索歌曲开始播放");
-        TextView first=appPanel.findViewWithTag("tv_first_focus");
-        if(first!=null) first.requestFocus();
-        else appPanel.post(() -> { if(appPanel.getChildCount()>2) appPanel.getChildAt(2).requestFocus(); });
+        playbackState.setText("已连接网易云音乐 · 正在读取我的歌单");
+        loadLibrary("我的歌单","/user/playlist");
+        appPanel.post(() -> { if(results!=null && results.getChildCount()>0) results.getChildAt(0).requestFocus(); });
     }
     Bitmap sampleCover() {
         Bitmap b=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888);
@@ -848,7 +841,8 @@ public class MainActivity extends Activity {
             try {
                 JSONObject response=get(apiBase+"/song/url/v1?id="+id+"&level=standard");
                 JSONArray data=response.optJSONArray("data");
-                String url=data==null||data.length()==0?"":data.optJSONObject(0).optString("url","");
+                JSONObject first=data==null||data.length()==0?null:data.optJSONObject(0);
+                String url=first==null?"":first.optString("url","");
                 if(url.isEmpty()) { runOnUiThread(() -> playbackState.setText("歌曲暂不可播放（版权或接口限制）")); return; }
                 runOnUiThread(() -> {
                     try {
