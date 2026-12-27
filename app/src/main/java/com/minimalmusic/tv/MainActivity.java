@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
     private View playbackSpacer, playbackTopSpacer, playbackBottomSpacer;
     private FrameLayout left, coverFrame;
     private ImageView cover, qr;
-    private TextView status, title, artist, albumInfo, playlistHeading;
+    private TextView status, title, artist, albumInfo, playlistHeading, playbackNow;
     private String currentLibraryLabel="我的歌单", currentLibraryEndpoint="/user/playlist", currentPlaylistName="";
     private long currentPlaylistId=0;
     private EditText serverInput, searchInput;
@@ -141,10 +141,10 @@ public class MainActivity extends Activity {
 
         playbackTopSpacer=new View(this);playbackTopSpacer.setVisibility(View.VISIBLE);
         right.addView(playbackTopSpacer,new LinearLayout.LayoutParams(1,0,1));
-        TextView now=label("NOW PLAYING",15,0xffc78354);
-        now.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        now.setLetterSpacing(.18f);
-        right.addView(now);
+        playbackNow=label("NOW PLAYING",15,0xffc78354);
+        playbackNow.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        playbackNow.setLetterSpacing(.18f);
+        right.addView(playbackNow);
         title=label("等待登录",36,0xff344052);
         title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
@@ -299,6 +299,7 @@ public class MainActivity extends Activity {
         }).setNegativeButton("关闭",null).show();
     }
     void restoreSessionOrLogin() {
+        setLoginLayout(true);
         String cookie=getSharedPreferences("netease_session",MODE_PRIVATE).getString("cookie","");
         if(cookie.isEmpty()) { startLogin(); return; }
         status.setText("正在恢复网易云登录状态…");
@@ -313,6 +314,7 @@ public class MainActivity extends Activity {
         });
     }
     void showLoggedIn(String nickname) {
+        setLoginLayout(false);
         if(loginPanel!=null) loginPanel.setVisibility(View.GONE);
         if(appPanel!=null) appPanel.setVisibility(View.VISIBLE);
         if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
@@ -321,6 +323,22 @@ public class MainActivity extends Activity {
         playbackState.setText("已连接网易云音乐 · 正在读取我的歌单");
         loadLibrary("我的歌单","/user/playlist");
         appPanel.post(() -> { if(results!=null && results.getChildCount()>0) results.getChildAt(0).requestFocus(); });
+    }
+    void setLoginLayout(boolean login) {
+        int playbackVisibility=login?View.GONE:View.VISIBLE;
+        if(playbackNow!=null)playbackNow.setVisibility(playbackVisibility);
+        if(title!=null)title.setVisibility(playbackVisibility);
+        if(artist!=null)artist.setVisibility(playbackVisibility);
+        if(albumInfo!=null)albumInfo.setVisibility(playbackVisibility);
+        if(playbackState!=null)playbackState.setVisibility(playbackVisibility);
+        if(playbackProgress!=null)playbackProgress.setVisibility(playbackVisibility);
+        if(playbackControls!=null)playbackControls.setVisibility(login?View.GONE:View.VISIBLE);
+        if(playbackTopSpacer!=null)playbackTopSpacer.setVisibility(login?View.GONE:View.VISIBLE);
+        if(playbackBottomSpacer!=null)playbackBottomSpacer.setVisibility(login?View.GONE:View.VISIBLE);
+        if(playbackSpacer!=null)playbackSpacer.setVisibility(login?View.GONE:View.VISIBLE);
+        if(coverFrame!=null)coverFrame.setVisibility(login?View.GONE:View.VISIBLE);
+        if(loginPanel!=null)loginPanel.setVisibility(login?View.VISIBLE:View.GONE);
+        if(appPanel!=null)appPanel.setVisibility(login?View.GONE:View.VISIBLE);
     }
     Bitmap sampleCover() {
         Bitmap b=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888);
