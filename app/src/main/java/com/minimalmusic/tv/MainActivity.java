@@ -75,12 +75,32 @@ public class MainActivity extends Activity {
     }
     LinearLayout loginPanel, appPanel;
     Button logoutButton;
+    void applyTvFocus(TextView v, boolean button) {
+        v.setFocusable(true);
+        v.setFocusableInTouchMode(false);
+        v.setClickable(true);
+        v.setOnFocusChangeListener((view, focused) -> {
+            if (focused) {
+                GradientDrawable d=bg(button?0xffffeadb:0xfffff1e7,button?10:6);
+                d.setStroke(dp(2),0xffc78354);
+                v.setBackground(d);
+                v.setElevation(dp(7));
+                v.setTextColor(0xff754322);
+                v.setScaleX(1.025f); v.setScaleY(1.025f);
+            } else {
+                v.setBackground(button?bg(0xfff1e9df,9):bg(0x00000000,6));
+                v.setElevation(0);
+                v.setTextColor(button?0xffc78354:0xff20334b);
+                v.setScaleX(1f); v.setScaleY(1f);
+            }
+        });
+    }
     TextView actionText(String text) {
         TextView v=label(text,13,0xffc78354);
         v.setGravity(Gravity.CENTER);
         v.setPadding(dp(12),dp(8),dp(12),dp(8));
         v.setBackground(bg(0xfff1e9df,9));
-        v.setFocusable(true);
+        applyTvFocus(v,true);
         return v;
     }
     void build() {
@@ -160,7 +180,7 @@ public class MainActivity extends Activity {
         p=new LinearLayout.LayoutParams(-1,dp(44));p.topMargin=dp(8);appPanel.addView(searchInput,p);
         LinearLayout searchRow=new LinearLayout(this);searchRow.setGravity(Gravity.CENTER_VERTICAL);
         p=new LinearLayout.LayoutParams(-1,dp(42));p.topMargin=dp(5);appPanel.addView(searchRow,p);
-        TextView search=actionText("搜索歌曲");searchRow.addView(search,new LinearLayout.LayoutParams(0,-1,1));
+        TextView search=actionText("搜索歌曲");search.setTag("tv_first_focus");searchRow.addView(search,new LinearLayout.LayoutParams(0,-1,1));
         search.setOnClickListener(v->searchSongs());
         TextView features=actionText("音乐库与功能");p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(8);searchRow.addView(features,p);
         features.setOnClickListener(v->showFeatureMenu());
@@ -235,6 +255,9 @@ public class MainActivity extends Activity {
         title.setText("准备好听音乐了吗？");
         artist.setText(nickname);
         playbackState.setText("已连接网易云音乐 · 搜索歌曲开始播放");
+        TextView first=appPanel.findViewWithTag("tv_first_focus");
+        if(first!=null) first.requestFocus();
+        else appPanel.post(() -> { if(appPanel.getChildCount()>2) appPanel.getChildAt(2).requestFocus(); });
     }
     Bitmap sampleCover() {
         Bitmap b=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888);
@@ -293,7 +316,7 @@ public class MainActivity extends Activity {
                         final long songId=id; final String songName=name; final String songArtist=singer;
                         JSONObject album=song.optJSONObject("album");
                         final String art=album==null?"":album.optString("picUrl","");
-                        TextView item=label(name+"  ·  "+singer,15,0xff20334b); item.setPadding(dp(4),dp(10),dp(4),dp(10)); item.setFocusable(true);
+                        TextView item=label(name+"  ·  "+singer,15,0xff20334b); item.setPadding(dp(4),dp(10),dp(4),dp(10)); applyTvFocus(item,false);
                         item.setOnClickListener(v -> setSearchQueue(songs, queuePosition)); results.addView(item,new LinearLayout.LayoutParams(-1,-2));
                     }
                     playbackState.setText("找到 "+songs.length()+" 首歌曲，点击曲目播放");
