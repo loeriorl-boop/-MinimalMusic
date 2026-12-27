@@ -1037,6 +1037,17 @@ public class MainActivity extends Activity {
             View line=new View(this);line.setBackgroundColor(0xffeee9e1);results.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
         }
     }
+    JSONArray fetchAlbumTracks(long albumId) throws Exception {
+        JSONObject response=get(apiBase+"/album?id="+albumId);
+        JSONObject album=response.optJSONObject("album");
+        JSONArray tracks=album==null?null:album.optJSONArray("songs");
+        if(tracks==null||tracks.length()==0)tracks=response.optJSONArray("songs");
+        if(tracks==null||tracks.length()==0){
+            JSONObject page=get(apiBase+"/album/songs?id="+albumId+"&limit=100&offset=0");
+            tracks=page.optJSONArray("songs");
+        }
+        return tracks;
+    }
     void openArtistAlbum(long albumId){
         if(albumId<=0)return;
         io.execute(()->{try{
@@ -1044,6 +1055,7 @@ public class MainActivity extends Activity {
             JSONObject album=response.optJSONObject("album");
             JSONArray tracks=album==null?null:album.optJSONArray("songs");
             if(tracks==null||tracks.length()==0)tracks=response.optJSONArray("songs");
+            if(tracks==null||tracks.length()==0)tracks=fetchAlbumTracks(albumId);
             final JSONArray albumTracks=tracks;
             String name=album==null?"专辑":album.optString("name","专辑");
             runOnUiThread(()->showEmbeddedMusicPage(name,"专辑",albumTracks));
@@ -1062,8 +1074,11 @@ public class MainActivity extends Activity {
             JSONObject album=response.optJSONObject("album");
             if(album==null)throw new IOException("album unavailable");
             JSONArray tracks=album.optJSONArray("songs");
+            if(tracks==null||tracks.length()==0)tracks=response.optJSONArray("songs");
+            if(tracks==null||tracks.length()==0)tracks=fetchAlbumTracks(albumId);
+            final JSONArray albumTracks=tracks;
             String name=album.optString("name","专辑");
-            runOnUiThread(()->showEmbeddedMusicPage(name,"专辑",tracks));
+            runOnUiThread(()->showEmbeddedMusicPage(name,"专辑",albumTracks));
         }catch(Exception e){runOnUiThread(()->playbackState.setText("专辑页面暂不可用"));}});
     }
     void navigateEmbeddedBack(){
