@@ -42,7 +42,7 @@ android {
 
 // Decode the bundled static OFL Playfair Display Regular font into assets before Android packaging.
 def decodePlaybackFont = tasks.register("decodePlaybackFont") {
-    def encodedFont = file("src/main/font-assets/Inter.ttf.b64")
+    def encodedFont = file("src/main/font-assets/PlayfairDisplay.ttf.b64")
     def decodedFont = file("src/main/assets/fonts/Inter.ttf")
     inputs.file(encodedFont)
     outputs.file(decodedFont)
