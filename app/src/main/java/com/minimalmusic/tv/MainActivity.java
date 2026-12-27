@@ -47,14 +47,19 @@ public class MainActivity extends Activity {
     private long currentArtistId=0, currentAlbumId=0;
     private TextView playbackState;
     private SeekBar playbackProgress;
+    private TextView playbackElapsed, playbackDuration, playbackStereo;
     private boolean userSeekingPlayback = false;
     private final Handler progressHandler = new Handler(Looper.getMainLooper());
     private final Runnable progressUpdater = new Runnable() {
         @Override public void run() {
-            if (playbackProgress != null && !userSeekingPlayback && player != null && player.getDuration() > 0 && !player.isCurrentMediaItemLive()) {
-                int value = (int)(1000L * Math.max(0, player.getCurrentPosition()) / player.getDuration());
-                playbackProgress.setProgress(Math.max(0, Math.min(1000, value)));
-            } else if (playbackProgress != null && !userSeekingPlayback) playbackProgress.setProgress(0);
+            if (playbackProgress != null) {
+                boolean valid = player != null && player.getDuration() > 0 && !player.isCurrentMediaItemLive();
+                long position = valid ? Math.max(0, player.getCurrentPosition()) : 0;
+                long duration = valid ? player.getDuration() : 0;
+                if (!userSeekingPlayback) playbackProgress.setProgress(valid ? (int)Math.max(0, Math.min(1000, 1000L * position / duration)) : 0);
+                if (playbackElapsed != null) playbackElapsed.setText(formatPlaybackTime(position));
+                if (playbackDuration != null) playbackDuration.setText(formatPlaybackTime(duration));
+            }
             progressHandler.postDelayed(this, 500);
         }
     };
@@ -69,6 +74,10 @@ public class MainActivity extends Activity {
     private final Handler lyricHandler = new Handler(Looper.getMainLooper());
     private final Runnable lyricTicker = new Runnable(){ public void run(){ updateSyncedLyric(); lyricHandler.postDelayed(this,250); }};
 
+    String formatPlaybackTime(long milliseconds) {
+        long totalSeconds = Math.max(0, milliseconds) / 1000L;
+        return String.format(java.util.Locale.US, "%d:%02d", totalSeconds / 60L, totalSeconds % 60L);
+    }
     int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density); }
     GradientDrawable bg(int color, int radius) {
         GradientDrawable d = new GradientDrawable();
@@ -278,8 +287,22 @@ public class MainActivity extends Activity {
         playPause.setOnClickListener(v->togglePlayback());
         nextTrack.setOnClickListener(v->playQueueStep(1));
         repeatTrack.setOnClickListener(v->cycleRepeat());
+        playbackStereo=label("STEREO",12,0xff6f7077);
+        playbackStereo.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        playbackStereo.setLetterSpacing(.14f);
+        playbackStereo.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        p=new LinearLayout.LayoutParams(-1,dp(22));p.bottomMargin=dp(2);playbackControls.addView(playbackStereo,0,p);
         playbackProgress.setFocusable(true);
-        p=new LinearLayout.LayoutParams(-1,dp(3));p.bottomMargin=dp(1);playbackControls.addView(playbackProgress,0,p);
+        p=new LinearLayout.LayoutParams(-1,dp(3));p.bottomMargin=dp(1);playbackControls.addView(playbackProgress,1,p);
+        LinearLayout playbackTimes=new LinearLayout(this);
+        playbackTimes.setOrientation(LinearLayout.HORIZONTAL);
+        playbackTimes.setGravity(Gravity.CENTER_VERTICAL);
+        p=new LinearLayout.LayoutParams(-1,dp(25));p.topMargin=dp(3);playbackControls.addView(playbackTimes,2,p);
+        playbackElapsed=label("0:00",12,0xff6f7077);
+        playbackDuration=label("0:00",12,0xff6f7077);
+        playbackTimes.addView(playbackElapsed,new LinearLayout.LayoutParams(0,-2,1));
+        playbackDuration.setGravity(Gravity.RIGHT);
+        playbackTimes.addView(playbackDuration,new LinearLayout.LayoutParams(0,-2,1));
 
         logout.setOnClickListener(v->{
             getSharedPreferences("netease_session",MODE_PRIVATE).edit().remove("cookie").remove("saved_at").apply();
