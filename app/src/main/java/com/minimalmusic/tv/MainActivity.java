@@ -1010,8 +1010,11 @@ public class MainActivity extends Activity {
             if(artistId<=0)throw new IOException("artist missing");
             JSONObject response=get(apiBase+"/artist/songs?id="+artistId+"&limit=50");
             JSONArray tracks=response.optJSONArray("songs");
+            JSONObject albumResponse=get(apiBase+"/artist/album?id="+artistId+"&limit=50");
+            JSONObject albumData=albumResponse.optJSONObject("artist");
+            JSONArray albums=albumData==null?albumResponse.optJSONArray("hotAlbums"):albumData.optJSONArray("hotAlbums");
             String name=first.optString("name","歌手");
-            runOnUiThread(()->showEmbeddedMusicPage(name,"歌手",tracks));
+            runOnUiThread(()->showEmbeddedArtistPage(name,tracks,albums));
         }catch(Exception e){runOnUiThread(()->playbackState.setText("歌手页面暂不可用"));}});
     }
     void openCurrentAlbumPage(){
