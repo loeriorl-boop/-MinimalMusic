@@ -1125,6 +1125,7 @@ public class MainActivity extends Activity {
                         queueIds.add(qSong);queueNames.add(qName);queueArtists.add(podcastHost);queueArts.add(qArt==null?"":qArt);queuePodcastProgramIds.add(qProgram.optLong("id"));
                     }
                     if(queueIds.isEmpty()){podcastQueueActive=false;playbackState.setText("节目列表没有可播放音频");return;}
+                    for(int i=0;i<programs.length();i++){
                         JSONObject program=programs.optJSONObject(i); if(program==null) continue;
                         JSONObject main=program.optJSONObject("mainSong");
                         long songId=main==null?0:main.optLong("id");
