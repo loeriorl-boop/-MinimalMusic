@@ -436,7 +436,7 @@ public class MainActivity extends Activity {
             android.media.MediaRouter router=(android.media.MediaRouter)getSystemService(Context.MEDIA_ROUTER_SERVICE);
             java.util.ArrayList<android.media.MediaRouter.RouteInfo> routes=new java.util.ArrayList<>();
             java.util.ArrayList<String> labels=new java.util.ArrayList<>();
-            for(int i=0;i<router.getRouteCount();i++){android.media.MediaRouter.RouteInfo r=router.getRouteAt(i);if(r.isEnabled()&&(r.getSupportedTypes()&android.media.MediaRouter.ROUTE_TYPE_LIVE_AUDIO)!=0){routes.add(r);labels.add(r.getName());}}
+            for(int i=0;i<router.getRouteCount();i++){android.media.MediaRouter.RouteInfo r=router.getRouteAt(i);if(r.isEnabled()&&(r.getSupportedTypes()&android.media.MediaRouter.ROUTE_TYPE_LIVE_AUDIO)!=0){routes.add(r);labels.add(r.getName().toString());}}
             if(routes.size()==0){new android.app.AlertDialog.Builder(this).setTitle("音源输出设备").setMessage("系统未提供可切换设备，请在当贝系统设置中选择蓝牙或投放设备。").setPositiveButton("声音设置",(d,w)->{try{startActivity(new Intent("android.settings.SOUND_SETTINGS"));}catch(Exception ignored){}}).setNegativeButton("关闭",null).show();return;}
             final java.util.ArrayList<android.media.MediaRouter.RouteInfo> choices=routes;
             new android.app.AlertDialog.Builder(this).setTitle("音源输出设备").setItems(labels.toArray(new String[0]),(d,w)->router.selectRoute(android.media.MediaRouter.ROUTE_TYPE_LIVE_AUDIO,choices.get(w))).setNegativeButton("关闭",null).show();
