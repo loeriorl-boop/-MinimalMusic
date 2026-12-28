@@ -5,57 +5,54 @@ const describeUpstreamError = (error) => {
   if (typeof error === 'string') return error
   if (typeof error.message === 'string' && error.message) return error.message
 
-  // util/request.js rejects with its response object rather than an Error.
-  // The actual upstream reason is therefore stored in error.body.msg.
   const body = error.body
-  if (body && typeof body.msg === 'string' && body.msg) {
-    const status = error.status ? 'HTTP ' + error.status + ': ' : ''
-    return status + body.msg
-  }
-  if (body && typeof body.message === 'string' && body.message) {
-    const status = error.status ? 'HTTP ' + error.status + ': ' : ''
-    return status + body.message
-  }
+  if (body && typeof body.msg === 'string' && body.msg) return body.msg
+  if (body && typeof body.message === 'string' && body.message) return body.message
   if (body != null) {
-    try {
-      return 'HTTP ' + (error.status || 'unknown') + ': ' + JSON.stringify(body)
-    } catch (_) {}
+    try { return JSON.stringify(body) } catch (_) {}
   }
-  try {
-    return JSON.stringify(error)
-  } catch (_) {
-    return String(error)
-  }
+  try { return JSON.stringify(error) } catch (_) { return String(error) }
 }
 
 module.exports = async (query, request) => {
   const data = { key: query.key, type: 3 }
-
   try {
-    const result = await request(
-      '/api/login/qrcode/client/login',
-      data,
-      createOption(query),
-    )
+    const result = await request('/api/login/qrcode/client/login', data, createOption(query))
     const cookies = Array.isArray(result.cookie) ? result.cookie : []
     return {
       status: 200,
-      body: {
-        ...(result.body || {}),
-        cookie: cookies.join(';'),
-      },
+      body: { ...(result.body || {}), cookie: cookies.join(';') },
       cookie: cookies,
     }
   } catch (error) {
+    const upstream = error && error.body ? error.body : {}
+    const upstreamData = upstream.data && typeof upstream.data === 'object' ? upstream.data : {}
+    const upstreamCode = Number(upstream.code)
+    const verifyUrl = typeof upstreamData.verifyUrl === 'string' ? upstreamData.verifyUrl : ''
     const message = describeUpstreamError(error)
-    console.error('[QR_LOGIN_CHECK_UPSTREAM_ERROR]', message)
+    console.error('[QR_LOGIN_CHECK_UPSTREAM_ERROR]', {
+      status: error && error.status,
+      code: Number.isFinite(upstreamCode) ? upstreamCode : null,
+      message,
+      requiresVerification: upstreamCode === -462 && !!verifyUrl,
+    })
+    // Preserve NetEase's verification response so the Android TV client can
+    // open the official challenge instead of masking it as a generic 502.
+    if (upstreamCode === -462 && verifyUrl) {
+      return {
+        status: 200,
+        body: {
+          code: -462,
+          message: message || '请完成网易云安全验证',
+          requiresVerification: true,
+          verifyUrl,
+        },
+        cookie: [],
+      }
+    }
     return {
       status: 502,
-      body: {
-        code: 502,
-        data: null,
-        msg: 'QR check upstream request failed: ' + message,
-      },
+      body: { code: 502, data: null, msg: 'QR check upstream request failed: ' + message },
       cookie: [],
     }
   }
