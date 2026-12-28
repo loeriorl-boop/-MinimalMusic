@@ -1694,7 +1694,7 @@ public class MainActivity extends Activity {
                     + "&token=" + URLEncoder.encode(v.optString("token"), "UTF-8")
                     + "&evid=" + URLEncoder.encode(v.optString("evid"), "UTF-8")
                     + "&sign=" + URLEncoder.encode(v.optString("sign"), "UTF-8");
-                JSONObject response = get(endpoint);
+                JSONObject response = getFollowingRedirects(endpoint);
                 JSONObject data = response.optJSONObject("data");
                 if (data == null) data = response;
                 String dataUrl = data.optString("dataurl", data.optString("dataUrl", data.optString("qrimg", "")));
@@ -1801,6 +1801,56 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> status.setText("连接服务失败，正在重试："+reason));
         }
     }
+    JSONObject getFollowingRedirects(String address) throws Exception {
+        URL current = new URL(address);
+        String originalHost = current.getHost();
+        for (int redirects = 0; redirects <= 5; redirects++) {
+            HttpURLConnection connection = (HttpURLConnection) current.openConnection();
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(20000);
+            connection.setRequestMethod("GET");
+            connection.setInstanceFollowRedirects(false);
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 7.1.2) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36");
+            connection.setRequestProperty("Accept", "application/json, text/plain, */*");
+            connection.setRequestProperty("Referer", "https://music.163.com/");
+            String savedCookie = getSharedPreferences("netease_session", MODE_PRIVATE).getString("cookie", "");
+            if (savedCookie.length() > 0 && current.getHost().equalsIgnoreCase(originalHost)) {
+                connection.setRequestProperty("Cookie", savedCookie);
+            }
+            int responseCode = connection.getResponseCode();
+            if (responseCode == HttpURLConnection.HTTP_MOVED_PERM
+                    || responseCode == HttpURLConnection.HTTP_MOVED_TEMP
+                    || responseCode == HttpURLConnection.HTTP_SEE_OTHER
+                    || responseCode == 307 || responseCode == 308) {
+                String location = connection.getHeaderField("Location");
+                connection.disconnect();
+                if (location == null || location.trim().isEmpty()) throw new IOException("HTTP " + responseCode + "，但服务器没有提供重定向地址");
+                if (redirects == 5) throw new IOException("验证接口重定向次数过多");
+                current = new URL(current, location);
+                continue;
+            }
+            InputStream stream = (responseCode >= 200 && responseCode < 300)
+                    ? connection.getInputStream() : connection.getErrorStream();
+            if (stream == null) {
+                connection.disconnect();
+                throw new IOException("验证接口 HTTP " + responseCode);
+            }
+            try (InputStream in = stream; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[4096];
+                int count;
+                while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                String body = new String(out.toByteArray(), "UTF-8");
+                if (responseCode < 200 || responseCode >= 300) {
+                    throw new IOException("验证接口 HTTP " + responseCode + "：" + body.substring(0, Math.min(body.length(), 180)));
+                }
+                return new JSONObject(body);
+            } finally {
+                connection.disconnect();
+            }
+        }
+        throw new IOException("验证接口重定向失败");
+    }
+
     JSONObject get(String address) throws Exception {
         HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
         c.setConnectTimeout(15000); c.setReadTimeout(20000); c.setRequestMethod("GET");
