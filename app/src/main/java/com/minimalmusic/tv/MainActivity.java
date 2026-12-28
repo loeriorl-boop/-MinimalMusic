@@ -1711,7 +1711,8 @@ public class MainActivity extends Activity {
         JSONObject verifyParams = v.optJSONObject("params");
         String eventId = verifyParams == null ? v.optString("evid", "") : verifyParams.optString("event_id", "");
         String verifySign = verifyParams == null ? v.optString("sign", "") : verifyParams.optString("sign", "");
-        if (verifyId.isEmpty() || verifyType.isEmpty() || verifyToken.isEmpty() || eventId.isEmpty() || verifySign.isEmpty()) {
+        String challengeCookie = challenge.optString("challengeCookie", "");
+        if (verifyId.isEmpty() || verifyType.isEmpty() || verifyToken.isEmpty() || eventId.isEmpty() || verifySign.isEmpty() || challengeCookie.isEmpty()) {
             runOnUiThread(() -> status.setText("网易云要求安全验证，但验证参数不完整。请重新获取二维码后再试。"));
             return;
         }
@@ -1730,7 +1731,7 @@ public class MainActivity extends Activity {
                 if (data == null) data = response;
                 String dataUrl = data.optString("dataurl", data.optString("dataUrl", data.optString("qrimg", "")));
                 String qrValue = data.optString("qr", data.optString("qrCode", ""));
-                String guestCookie = response.optString("guestCookie", "");
+                String challengeSessionCookie = response.optString("challengeCookie", challengeCookie);
                 if (dataUrl.startsWith("data:image")) dataUrl = dataUrl.substring(dataUrl.indexOf(',') + 1);
                 if (dataUrl.startsWith("http://") || dataUrl.startsWith("https://")) {
                     HttpURLConnection connection = (HttpURLConnection)new URL(dataUrl).openConnection();
@@ -1761,7 +1762,7 @@ public class MainActivity extends Activity {
                 securityPoller.scheduleAtFixedRate(() -> {
                     try {
                         JSONObject state = get(base + "/verify/qrcodestatus?qr=" + URLEncoder.encode(qrToken, "UTF-8")
-                            + "&cookie=" + URLEncoder.encode(guestCookie, "UTF-8")
+                            + "&cookie=" + URLEncoder.encode(challengeSessionCookie, "UTF-8")
                             + "&timestamp=" + System.currentTimeMillis());
                         int stateCode = state.optInt("code", 200);
                         if (stateCode != 200) {
