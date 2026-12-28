@@ -6,7 +6,11 @@ module.exports = async (query, request) => {
   // The verification endpoint rejects requests without a NetEase session.
   // Create a guest session first and reuse its cookie for the challenge.
   const guest = await registerAnonymous(query, request)
-  const guestCookie = Array.isArray(guest.cookie) ? guest.cookie.join(';') : ''
+  // Axios Set-Cookie values include attributes (Path, Expires, SameSite).
+  // Only send cookie name/value pairs back as a Cookie request header.
+  const guestCookie = Array.isArray(guest.cookie)
+    ? guest.cookie.map((item) => String(item).split(';', 1)[0].trim()).filter((item) => item.includes('=')).join('; ')
+    : ''
   if (!guestCookie) {
     throw { status: 502, body: { code: 502, msg: 'Unable to create NetEase guest session for verification' } }
   }
