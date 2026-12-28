@@ -225,8 +225,20 @@ public class MainActivity extends Activity {
         p=new LinearLayout.LayoutParams(-1,0,1);p.topMargin=dp(18);right.addView(loginPanel,p);
         loginHeading=label("登录网易云音乐",19,0xff344052);
         loginHeading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);loginPanel.addView(loginHeading);
-        TextView loginHint=label("使用网易云音乐 APP 扫码登录",12,0xff898781);
+        TextView loginHint=label("选择一种方式登录网易云音乐",12,0xff898781);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);loginPanel.addView(loginHint,p);
+        LinearLayout otherLogin=new LinearLayout(this);
+        otherLogin.setOrientation(LinearLayout.HORIZONTAL);
+        p=new LinearLayout.LayoutParams(-1,dp(40));p.topMargin=dp(8);loginPanel.addView(otherLogin,p);
+        TextView phoneLogin=actionText("手机号验证码");
+        otherLogin.addView(phoneLogin,new LinearLayout.LayoutParams(0,-1,1));
+        TextView emailLogin=actionText("邮箱密码");
+        LinearLayout.LayoutParams emailLp=new LinearLayout.LayoutParams(0,-1,1);emailLp.leftMargin=dp(8);otherLogin.addView(emailLogin,emailLp);
+        phoneLogin.setOnClickListener(v->{stopQrPollingForManualLogin();showPasswordLogin(false);});
+        emailLogin.setOnClickListener(v->{stopQrPollingForManualLogin();showPasswordLogin(true);});
+        TextView qrMode=actionText("使用扫码登录");
+        p=new LinearLayout.LayoutParams(-1,dp(34));p.topMargin=dp(5);loginPanel.addView(qrMode,p);
+        qrMode.setOnClickListener(v->{qr.setVisibility(View.VISIBLE);status.setText("正在重新获取二维码…");startLogin();});
         serverInput=new EditText(this);serverInput.setSingleLine(true);serverInput.setTextSize(12);
         serverInput.setHint("网易云 API 地址");
         serverInput.setShowSoftInputOnFocus(false);
@@ -238,15 +250,6 @@ public class MainActivity extends Activity {
         TextView retry=actionText("重新获取二维码");
         p=new LinearLayout.LayoutParams(-2,dp(38));p.topMargin=dp(8);loginPanel.addView(retry,p);
         retry.setOnClickListener(v->startLogin());
-        LinearLayout otherLogin=new LinearLayout(this);
-        otherLogin.setOrientation(LinearLayout.HORIZONTAL);
-        p=new LinearLayout.LayoutParams(-1,dp(38));p.topMargin=dp(6);loginPanel.addView(otherLogin,p);
-        TextView phoneLogin=actionText("手机号登录");
-        otherLogin.addView(phoneLogin,new LinearLayout.LayoutParams(0,-1,1));
-        TextView emailLogin=actionText("邮箱登录");
-        LinearLayout.LayoutParams emailLp=new LinearLayout.LayoutParams(0,-1,1);emailLp.leftMargin=dp(8);otherLogin.addView(emailLogin,emailLp);
-        phoneLogin.setOnClickListener(v->showPasswordLogin(false));
-        emailLogin.setOnClickListener(v->showPasswordLogin(true));
 
         appPanel=new LinearLayout(this);
         appPanel.setOrientation(LinearLayout.VERTICAL);
@@ -513,6 +516,13 @@ public class MainActivity extends Activity {
         Bitmap bitmap=Bitmap.createBitmap(size,size,Bitmap.Config.RGB_565);
         for(int y=0;y<size;y++) for(int x=0;x<size;x++) bitmap.setPixel(x,y,matrix.get(x,y)?0xff000000:0xffffffff);
         return bitmap;
+    }
+    void stopQrPollingForManualLogin() {
+        if(poller!=null) { poller.shutdownNow(); poller=null; }
+        if(securityPoller!=null) { securityPoller.shutdownNow(); securityPoller=null; }
+        securityVerificationStarted=false;
+        if(qr!=null) qr.setVisibility(View.GONE);
+        if(status!=null) status.setText("已暂停扫码登录，请完成所选登录方式");
     }
     void showPasswordLogin(boolean email) {
         if(email) {
