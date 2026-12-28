@@ -161,7 +161,7 @@ public class MainActivity extends Activity {
         title=label("等待登录",54,0xff142d46);
         Typeface displaySerif;
         try {
-            displaySerif=Typeface.createFromAsset(getAssets(),"fonts/Lora.ttf");
+            displaySerif=Typeface.createFromAsset(getAssets(),"fonts/Inter.ttf");
         } catch (RuntimeException fontError) {
             displaySerif=Typeface.create("serif",Typeface.NORMAL);
         }
@@ -172,8 +172,9 @@ public class MainActivity extends Activity {
         title.setLetterSpacing(0f);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.topMargin=dp(12); right.addView(title,p);
-        artist=label("MinimalMusic",27,0xff6f7077);
+        artist=label("MinimalMusic",27,0xffc78354);
         artist.setTypeface(displaySerif,Typeface.NORMAL);
+        artist.setTextColor(0xffc78354);
         artist.setIncludeFontPadding(false);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);right.addView(artist,p);
         albumInfo=label("",16,0xff898781);
