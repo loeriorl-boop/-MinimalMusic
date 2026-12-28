@@ -23,7 +23,7 @@ import androidx.media3.common.Player;
 import org.json.JSONArray;
 
 public class MainActivity extends Activity {
-    private final ExecutorService io = Executors.newFixedThreadPool(4);
+    private final ExecutorService io = Executors.newFixedThreadPool(6);
     private LinearLayout root, right, playbackControls, playbackTransport;
     private View playbackSpacer, playbackTopSpacer, playbackBottomSpacer, playbackMetadataSpacer;
     private FrameLayout left, coverFrame, queuePanel;
@@ -266,7 +266,7 @@ public class MainActivity extends Activity {
         p=new LinearLayout.LayoutParams(-1,dp(46));p.topMargin=dp(18);loginPanel.addView(webLogin,p);
         webLogin.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showNeteaseWebLogin();});
         TextView importCookie=actionText("导入已有账号 Cookie");
-        p=new LinearLayout.LayoutParams(-1,dp(42));p.topMargin=dp(9);loginPanel.addView(importCookie,p);
+        p=new LinearLayout.LayoutParams(-1,dp(36));p.topMargin=dp(9);loginPanel.addView(importCookie,p);
         importCookie.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showCookieImportDialog();});
         status=label("短信验证码接口当前受到网易云安全拦截（-462），暂不显示不可用的短信/扫码入口。",12,0xffc78354);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(14);loginPanel.addView(status,p);
@@ -1023,18 +1023,34 @@ public class MainActivity extends Activity {
         }catch(Exception e){runOnUiThread(()->playbackState.setText("MV 地址暂不可用"));}});
     }
     void loadSubscribedPodcasts(){
-        playbackState.setText("正在读取已订阅的播客…");results.removeAllViews();
+        playbackState.setText("正在读取我的播客…");results.removeAllViews();
         io.execute(()->{try{
-            JSONObject response=get(apiBase+"/dj/sublist?limit=100&offset=0");JSONArray radios=response.optJSONArray("djRadios");
+            JSONArray combined=new JSONArray();
+            java.util.HashSet<Long> seen=new java.util.HashSet<>();
+            try{
+                JSONObject own=get(apiBase+"/user/audio?uid="+accountUid);
+                JSONArray created=own.optJSONArray("data");
+                if(created==null)created=own.optJSONArray("djRadios");
+                if(created==null){JSONObject data=own.optJSONObject("data");if(data!=null)created=data.optJSONArray("djRadios");}
+                if(created!=null)for(int i=0;i<created.length();i++){JSONObject radio=created.optJSONObject(i);if(radio!=null){long rid=radio.optLong("id");if(rid>0&&seen.add(rid))combined.put(radio);}}
+            }catch(Exception ignored){}
+            JSONObject response=get(apiBase+"/dj/sublist?limit=100&offset=0");
+            JSONArray radios=response.optJSONArray("djRadios");
             if(radios==null){JSONObject data=response.optJSONObject("data");if(data!=null)radios=data.optJSONArray("djRadios");}
-            final JSONArray items=radios;
+            if(radios!=null)for(int i=0;i<radios.length();i++){JSONObject radio=radios.optJSONObject(i);if(radio!=null){long rid=radio.optLong("id");if(rid>0&&seen.add(rid))combined.put(radio);}}
+            final JSONArray items=combined;
             runOnUiThread(()->{results.removeAllViews();
-                TextView search=label("⌕  搜索更多播客",13,0xffc78354);search.setPadding(dp(8),dp(10),dp(8),dp(10));search.setFocusable(true);search.setClickable(true);search.setOnClickListener(v->{podcastSearchMode=true;if(searchInput!=null){searchInput.setText("");searchInput.setHint("输入播客名称");searchInput.requestFocus();}});results.addView(search,new LinearLayout.LayoutParams(-1,-2));
-                if(items==null||items.length()==0){playbackState.setText("暂时没有已订阅的播客；可以搜索并订阅");return;}
-                for(int i=0;i<items.length();i++){JSONObject radio=items.optJSONObject(i);if(radio==null)continue;long rid=radio.optLong("id");String name=radio.optString("name","播客");JSONObject dj=radio.optJSONObject("dj");String author=dj==null?"":dj.optString("nickname","");String pic=radio.optString("picUrl","");TextView item=label(name+"  ·  "+author,14,0xff20334b);item.setPadding(dp(8),dp(12),dp(8),dp(12));item.setFocusable(true);item.setClickable(true);item.setOnClickListener(v->loadPodcastPrograms(rid,name,pic));results.addView(item,new LinearLayout.LayoutParams(-1,-2));}
-                playbackState.setText("已订阅播客 · "+items.length()+" 个");
+                TextView search=label("⌕  搜索更多播客",13,0xffc78354);search.setPadding(dp(8),dp(8),dp(8),dp(8));search.setFocusable(true);search.setClickable(true);search.setOnClickListener(v->{podcastSearchMode=true;if(searchInput!=null){searchInput.setText("");searchInput.setHint("输入播客名称");searchInput.requestFocus();}});results.addView(search,new LinearLayout.LayoutParams(-1,-2));
+                if(items.length()==0){playbackState.setText("暂时没有创建或订阅的播客");return;}
+                for(int i=0;i<items.length();i++){JSONObject radio=items.optJSONObject(i);if(radio==null)continue;long rid=radio.optLong("id");String name=radio.optString("name","播客");JSONObject dj=radio.optJSONObject("dj");String author=dj==null?"":dj.optString("nickname","");String pic=radio.optString("picUrl",radio.optString("coverUrl",""));
+                    LinearLayout item=new LinearLayout(this);item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(dp(6),dp(6),dp(6),dp(6));item.setFocusable(true);item.setClickable(true);applyTvFocus(item,false);
+                    ImageView cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(bg(0xffeee9e1,8));item.addView(cover,new LinearLayout.LayoutParams(dp(54),dp(54)));if(pic.startsWith("http"))loadSmallArtwork(pic,cover);
+                    LinearLayout names=new LinearLayout(this);names.setOrientation(LinearLayout.VERTICAL);names.setPadding(dp(11),0,0,0);names.addView(label(name,14,0xff20334b));names.addView(label(author,11,0xff99948b));item.addView(names,new LinearLayout.LayoutParams(0,-2,1));
+                    item.setOnClickListener(v->loadPodcastPrograms(rid,name,pic));results.addView(item,new LinearLayout.LayoutParams(-1,-2));
+                }
+                playbackState.setText("我的播客 · "+items.length()+" 个（含自建与订阅）");
             });
-        }catch(Exception e){runOnUiThread(()->playbackState.setText("读取已订阅播客失败："+exceptionSummary(e)));}});
+        }catch(Exception e){runOnUiThread(()->playbackState.setText("读取播客失败："+exceptionSummary(e)));}});
     }
     void searchPodcasts() {
         podcastSearchMode=false;
@@ -1077,7 +1093,7 @@ public class MainActivity extends Activity {
         });
     }
     void loadPodcastPrograms(long rid,String radioName,String art) {
-        playbackState.setText("正在读取播客节目…"); results.removeAllViews();
+        playbackState.setText("正在读取播客节目…");results.removeAllViews();
         io.execute(() -> {
             try {
                 JSONObject response=get(apiBase+"/dj/program?rid="+rid+"&limit=30");
@@ -1091,17 +1107,19 @@ public class MainActivity extends Activity {
                         long songId=main==null?0:main.optLong("id");
                         String name=program.optString("name","播客节目");
                         long duration=program.optLong("duration");
-                        TextView item=label(name+"  ·  "+(duration>0?(duration/60000)+" 分钟":"节目"),14,0xff20334b);
-                        item.setPadding(dp(4),dp(9),dp(4),dp(9)); item.setFocusable(true);
+                        String episodeArt=program.optString("coverUrl",program.optString("picUrl",art));
+                        LinearLayout item=new LinearLayout(this);item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(dp(6),dp(6),dp(6),dp(6));item.setFocusable(true);item.setClickable(true);applyTvFocus(item,false);
+                        ImageView cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(bg(0xffeee9e1,7));item.addView(cover,new LinearLayout.LayoutParams(dp(48),dp(48)));if(episodeArt!=null&&episodeArt.startsWith("http"))loadSmallArtwork(episodeArt,cover);
+                        LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setPadding(dp(10),0,0,0);details.addView(label(name,13,0xff20334b));details.addView(label(duration>0?(duration/60000)+" 分钟":"播客单集",11,0xff99948b));item.addView(details,new LinearLayout.LayoutParams(0,-2,1));
                         item.setOnClickListener(v -> {
-                            if(songId>0) playSong(songId,name,radioName,art);
+                            if(songId>0) playSong(songId,name,radioName,episodeArt);
                             else playbackState.setText("此节目没有可用的标准音频资源");
                         });
                         results.addView(item,new LinearLayout.LayoutParams(-1,-2));
                     }
-                    playbackState.setText("播客："+radioName+" · 选择节目播放");
+                    playbackState.setText("播客："+radioName+" · "+programs.length()+" 集");
                 });
-            } catch(Exception e) { runOnUiThread(() -> playbackState.setText("读取播客节目失败")); }
+            } catch(Exception e) { runOnUiThread(() -> playbackState.setText("读取播客节目失败："+exceptionSummary(e))); }
         });
     }
     void loadLibrary(String label,String endpoint) {
@@ -1419,7 +1437,7 @@ public class MainActivity extends Activity {
         playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));
     }
     void updatePlaybackModeControl(){
-        String[] icons={"▶","🔁","🔂","🔀","♥"};
+        String[] icons={"→","⟳","1↻","⤨","✦"};
         String[] descriptions={"顺序播放","列表循环","单曲循环","当前列表随机播放","网易云心动模式"};
         int mode=Math.max(0,Math.min(4,playbackModeIndex));
         if(repeatTrackView!=null){
@@ -1457,7 +1475,7 @@ public class MainActivity extends Activity {
         if(id<=0)return;
         final android.app.Dialog dialog=new android.app.Dialog(this);
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(18),dp(14),dp(18),dp(12));
+        panel.setPadding(dp(12),dp(10),dp(12),dp(9));
         panel.setBackground(bg(0xfffbfaf7,16));
         TextView heading=label(name,15,0xff20334b);heading.setMaxLines(1);heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
         heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(34)));
@@ -1483,13 +1501,20 @@ public class MainActivity extends Activity {
         cancel.setOnClickListener(v->dialog.dismiss());
         for(View v:new View[]{addNext,playNow,cancel})applyTvFocus(v,false);
         dialog.setContentView(panel);
-        dialog.setOnShowListener(x->{android.view.Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(dp(300),-2);w.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);android.view.WindowManager.LayoutParams lp=w.getAttributes();lp.y=dp(28);w.setAttributes(lp);}});
+        dialog.setOnShowListener(x->{android.view.Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(dp(270),-2);w.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);android.view.WindowManager.LayoutParams lp=w.getAttributes();lp.y=dp(28);w.setAttributes(lp);}});
         dialog.show();
-        if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dialog.getWindow().setLayout(dp(300),-2);dialog.getWindow().setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);android.view.WindowManager.LayoutParams lp=dialog.getWindow().getAttributes();lp.y=dp(28);dialog.getWindow().setAttributes(lp);}
+        if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dialog.getWindow().setLayout(dp(270),-2);dialog.getWindow().setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);android.view.WindowManager.LayoutParams lp=dialog.getWindow().getAttributes();lp.y=dp(28);dialog.getWindow().setAttributes(lp);}
         addNext.requestFocus();
     }
     void showQueue(){
-        if(queueNames.isEmpty()){playbackState.setText("播放队列为空");return;}
+        if(queueNames.isEmpty() && currentSongId>0){
+            queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();
+            queueIds.add(currentSongId);queueNames.add(title==null?"正在播放":title.getText().toString());
+            queueArtists.add(artist==null?"":artist.getText().toString());
+            queueArts.add("");
+            queueIndex=0;
+        }
+        if(queueNames.isEmpty()){playbackState.setText("当前没有可显示的播放曲目");return;}
         if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;return;}
         queuePanel=new FrameLayout(this);
         queuePanel.setBackground(bg(0xfffbfaf7,16));
@@ -1859,7 +1884,7 @@ public class MainActivity extends Activity {
         heartModeEnabled=true;
         playbackModeIndex=4;
         updatePlaybackModeControl();
-        if(heartTrackView!=null)heartTrackView.setText("♥");
+        if(heartTrackView!=null)heartTrackView.setText("♡");
         shuffleEnabled=false;
         shufflePlayedIds.clear();
         playbackState.setText("正在生成网易云心动歌单…");
@@ -1911,7 +1936,7 @@ public class MainActivity extends Activity {
     void showRoamChoiceDialog(){
         final android.app.Dialog dialog=new android.app.Dialog(this);
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(18),dp(16),dp(18),dp(14));panel.setBackground(bg(0xfffbfaf7,18));
+        panel.setPadding(dp(12),dp(10),dp(12),dp(9));panel.setBackground(bg(0xfffbfaf7,14));
         TextView heading=label("相似歌曲漫游",17,0xff20334b);heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(32)));
         TextView hint=label("你想如何继续？",12,0xff8e887f);panel.addView(hint,new LinearLayout.LayoutParams(-1,dp(26)));
@@ -1922,8 +1947,8 @@ public class MainActivity extends Activity {
         restart.setOnClickListener(v->{dialog.dismiss();startSimilarRoam(false);});
         stop.setOnClickListener(v->{dialog.dismiss();stopSimilarRoamAndRestore();});
         cancel.setOnClickListener(v->dialog.dismiss());
-        dialog.setContentView(panel);dialog.setOnShowListener(x->{android.view.Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(dp(340),-2);w.setGravity(Gravity.CENTER);}});
-        dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dialog.getWindow().setLayout(dp(340),-2);}restart.requestFocus();
+        dialog.setContentView(panel);dialog.setOnShowListener(x->{android.view.Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(dp(280),-2);w.setGravity(Gravity.CENTER);}});
+        dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dialog.getWindow().setLayout(dp(280),-2);}restart.requestFocus();
     }
     void startSimilarRoam(boolean saveOriginal){
         long seed=currentSongId();if(seed<=0){playbackState.setText("请先播放一首歌曲，再开始相似歌曲漫游");return;}
@@ -1947,7 +1972,7 @@ public class MainActivity extends Activity {
     void playSimilarSongs(){startSimilarRoam(true);}
     void toggleFavoriteCurrentSong(){
         long id=currentSongId();if(id<=0||favoriteRequestPending){playbackState.setText("请先播放一首歌曲");return;}favoriteRequestPending=true;
-        io.execute(()->{try{JSONObject result=get(apiBase+"/like?id="+id+"&like=true");boolean ok=result.optInt("code",0)==200;runOnUiThread(()->{favoriteRequestPending=false;if(ok){if(heartTrackView!=null){heartTrackView.setText("♥");heartTrackView.setContentDescription("已收藏当前歌曲");}playbackState.setText("已收藏到我喜欢的");}else playbackState.setText("收藏失败："+result.optString("message","网易云未接受请求"));});}
+        io.execute(()->{try{JSONObject result=get(apiBase+"/like?id="+id+"&like=true");boolean ok=result.optInt("code",0)==200;runOnUiThread(()->{favoriteRequestPending=false;if(ok){if(heartTrackView!=null){heartTrackView.setText("♡");heartTrackView.setContentDescription("已收藏当前歌曲");}playbackState.setText("已收藏到我喜欢的");}else playbackState.setText("收藏失败："+result.optString("message","网易云未接受请求"));});}
         catch(Exception e){runOnUiThread(()->{favoriteRequestPending=false;playbackState.setText("收藏失败："+exceptionSummary(e));});}});
     }
     void showCurrentLyrics() {
@@ -2188,6 +2213,11 @@ public class MainActivity extends Activity {
     void playSong(long id,String name,String singer,String artUrl) {
         if(id<=0) return;
         currentSongId=id;
+        int existing=queueIds.indexOf(id);
+        if(existing>=0) queueIndex=existing;
+        else if(queueIds.isEmpty()){
+            queueIds.add(id);queueNames.add(name);queueArtists.add(singer);queueArts.add(artUrl==null?"":artUrl);queueIndex=0;
+        }
         if(heartTrackView!=null)heartTrackView.setText("♡");
         if(shuffleEnabled) shufflePlayedIds.add(id);
         playbackState.setText("正在连接歌曲…");
