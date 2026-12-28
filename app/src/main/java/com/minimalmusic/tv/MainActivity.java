@@ -161,7 +161,7 @@ public class MainActivity extends Activity {
         title=label("等待登录",54,0xff142d46);
         Typeface displaySerif;
         try {
-            displaySerif=Typeface.createFromAsset(getAssets(),"fonts/Inter.ttf");
+            displaySerif=Typeface.createFromAsset(getAssets(),"fonts/Lora.ttf");
         } catch (RuntimeException fontError) {
             displaySerif=Typeface.create("serif",Typeface.NORMAL);
         }
