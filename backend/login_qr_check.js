@@ -27,6 +27,8 @@ module.exports = async (query, request) => {
   } catch (error) {
     const upstream = error && error.body ? error.body : {}
     const upstreamData = upstream.data && typeof upstream.data === 'object' ? upstream.data : {}
+    const challengeCookies = Array.isArray(error && error.cookie) ? error.cookie : []
+    const challengeCookie = challengeCookies.map((item) => String(item).split(';', 1)[0].trim()).filter((item) => item.includes('=')).join('; ')
     const upstreamCode = Number(upstream.code)
     const verifyUrl = typeof upstreamData.verifyUrl === 'string' ? upstreamData.verifyUrl : (typeof upstreamData.url === 'string' ? upstreamData.url : '')
     const message = describeUpstreamError(error)
@@ -46,6 +48,7 @@ module.exports = async (query, request) => {
           message: message || '请完成网易云安全验证',
           requiresVerification: true,
           verifyUrl,
+          challengeCookie,
           verification: {
             vid: upstreamData.verifyId || upstreamData.vid || '',
             type: upstreamData.verifyType || '',
@@ -54,7 +57,7 @@ module.exports = async (query, request) => {
             sign: upstreamData.params && upstreamData.params.sign ? upstreamData.params.sign : '',
           },
         },
-        cookie: [],
+        cookie: challengeCookies,
       }
     }
     return {
