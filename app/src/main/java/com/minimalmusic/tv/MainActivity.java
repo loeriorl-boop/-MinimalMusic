@@ -1430,9 +1430,9 @@ public class MainActivity extends Activity {
         cancel.setOnClickListener(v->dialog.dismiss());
         for(View v:new View[]{addNext,playNow,cancel})applyTvFocus(v,false);
         dialog.setContentView(panel);
-        dialog.setOnShowListener(x->{android.view.Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(dp(330),-2);w.setGravity(Gravity.CENTER);}});
+        dialog.setOnShowListener(x->{android.view.Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(dp(300),-2);w.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);android.view.WindowManager.LayoutParams lp=w.getAttributes();lp.y=dp(28);w.setAttributes(lp);}});
         dialog.show();
-        if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dialog.getWindow().setLayout(dp(330),-2);dialog.getWindow().setGravity(Gravity.CENTER);}
+        if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dialog.getWindow().setLayout(dp(300),-2);dialog.getWindow().setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);android.view.WindowManager.LayoutParams lp=dialog.getWindow().getAttributes();lp.y=dp(28);dialog.getWindow().setAttributes(lp);}
         addNext.requestFocus();
     }
     void showQueue(){
