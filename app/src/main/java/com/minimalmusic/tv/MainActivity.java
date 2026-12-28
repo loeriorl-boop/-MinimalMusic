@@ -340,15 +340,15 @@ public class MainActivity extends Activity {
         transport.setGravity(Gravity.CENTER);
         p=new LinearLayout.LayoutParams(-1,dp(32));p.topMargin=dp(3);p.bottomMargin=dp(2);
         playbackControls.addView(transport,p);
-        TextView previousTrack=label("⏮",16,0xffaaa7a0);
-        TextView playPause=label("▶",16,0xffaaa7a0);
-        TextView nextTrack=label("⏭",16,0xffaaa7a0);
-        repeatTrackView=label("↻",17,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
-        heartTrackView=label("♡",17,0xffaaa7a0);
+        TextView previousTrack=label("◁|",17,0xffaaa7a0);
+        TextView playPause=label("▷",18,0xffaaa7a0);
+        TextView nextTrack=label("|▷",17,0xffaaa7a0);
+        repeatTrackView=label("⇥",18,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
+        heartTrackView=label("♡",19,0xffaaa7a0);
         heartTrackView.setContentDescription("收藏当前歌曲");
-        similarRoamView=label("◉",18,0xffaaa7a0);
+        similarRoamView=label("◎",20,0xffaaa7a0);
         similarRoamView.setContentDescription("开始相似歌曲漫游");
-        TextView queueTrack=label("☷",17,0xffaaa7a0);
+        TextView queueTrack=label("☰",18,0xffaaa7a0);
         TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack,heartTrackView,similarRoamView,queueTrack};
         for(int ti=0;ti<transportItems.length;ti++){
             TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);
@@ -1438,7 +1438,7 @@ public class MainActivity extends Activity {
         playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));
     }
     void updatePlaybackModeControl(){
-        String[] icons={"→","⟳","1↻","⤨","☁♫"};
+        String[] icons={"⇥","⟳","↻¹","⤨","♫"};
         String[] descriptions={"顺序播放","列表循环","单曲循环","当前列表随机播放","网易云心动模式"};
         int mode=Math.max(0,Math.min(4,playbackModeIndex));
         if(repeatTrackView!=null){
@@ -1961,7 +1961,7 @@ public class MainActivity extends Activity {
         if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("正在寻找相似歌曲…");fetchSimilarRoamBatch(seed,true);
     }
     void stopSimilarRoamAndRestore(){
-        similarRoamEnabled=false;if(similarRoamView!=null){similarRoamView.setText("◉");similarRoamView.setContentDescription("开始相似歌曲漫游");}
+        similarRoamEnabled=false;if(similarRoamView!=null){similarRoamView.setText("◎");similarRoamView.setContentDescription("开始相似歌曲漫游");}
         queueIds.clear();queueIds.addAll(roamSavedIds);queueNames.clear();queueNames.addAll(roamSavedNames);queueArtists.clear();queueArtists.addAll(roamSavedArtists);queueArts.clear();queueArts.addAll(roamSavedArts);
         queueIndex=roamSavedIndex;int pos=queueIds.indexOf(roamSavedSongId);if(pos>=0)queueIndex=pos;
         if(queueIndex>=0&&queueIndex<queueIds.size())playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));else playbackState.setText("漫游已关闭");
