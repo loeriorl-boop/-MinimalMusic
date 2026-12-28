@@ -237,6 +237,12 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams emailLp=new LinearLayout.LayoutParams(0,-1,1);emailLp.leftMargin=dp(8);otherLogin.addView(emailLogin,emailLp);
         phoneLogin.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showPasswordLogin(false);});
         emailLogin.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showPasswordLogin(true);});
+        TextView webLogin=actionText("打开网易云网页登录（推荐）");
+        p=new LinearLayout.LayoutParams(-1,dp(40));p.topMargin=dp(8);loginPanel.addView(webLogin,p);
+        webLogin.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showNeteaseWebLogin();});
+        TextView importCookie=actionText("导入已登录账号 Cookie");
+        p=new LinearLayout.LayoutParams(-1,dp(38));p.topMargin=dp(5);loginPanel.addView(importCookie,p);
+        importCookie.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showCookieImportDialog();});
         TextView qrMode=actionText("使用扫码登录");
         p=new LinearLayout.LayoutParams(-1,dp(34));p.topMargin=dp(5);loginPanel.addView(qrMode,p);
         qrMode.setOnClickListener(v->{manualLoginMode=false;qr.setVisibility(View.VISIBLE);status.setText("正在重新获取二维码…");startLogin();});
@@ -526,6 +532,86 @@ public class MainActivity extends Activity {
         securityVerificationStarted=false;
         if(qr!=null) qr.setVisibility(View.GONE);
         if(status!=null) status.setText("已暂停扫码登录，请完成所选登录方式");
+    }
+    void showNeteaseWebLogin() {
+        final android.webkit.CookieManager cookieManager=android.webkit.CookieManager.getInstance();
+        cookieManager.setAcceptCookie(true);
+        android.webkit.WebView web=new android.webkit.WebView(this);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setDatabaseEnabled(true);
+        web.getSettings().setUserAgentString("Mozilla/5.0 (Linux; Android 10; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+        web.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,String url) { return false; }
+            @Override public void onPageFinished(android.webkit.WebView view,String url) {
+                cookieManager.flush();
+                String c1=cookieManager.getCookie("https://music.163.com");
+                String c2=cookieManager.getCookie("https://st.music.163.com");
+                String all=(c1==null?"":c1)+"; "+(c2==null?"":c2);
+                if(all.contains("MUSIC_U=")) status.setText("检测到网易云登录 Cookie。点击窗口下方“完成并导入”保存登录。");
+            }
+        });
+        web.loadUrl("https://music.163.com/#/login");
+        LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("网易云官方网页登录")
+            .setView(box).setPositiveButton("完成登录并导入",null).setNegativeButton("取消",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{
+            cookieManager.flush();
+            String c1=cookieManager.getCookie("https://music.163.com");
+            String c2=cookieManager.getCookie("https://st.music.163.com");
+            String all=(c1==null?"":c1)+"; "+(c2==null?"":c2);
+            String musicU=extractCookieValue(all,"MUSIC_U");
+            if(musicU.isEmpty()) {
+                new android.app.AlertDialog.Builder(this).setMessage("尚未检测到 MUSIC_U 登录凭证。请先在网页中完成网易云登录，再点击此按钮。").setPositiveButton("继续登录",null).show();
+                return;
+            }
+            saveImportedNeteaseCookie(all);
+            dialog.dismiss();
+            status.setText("正在验证网页登录状态…");
+            restoreSessionOrLogin();
+        }));
+        dialog.show();
+        dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.88),(int)(getResources().getDisplayMetrics().heightPixels*0.88));
+    }
+    String extractCookieValue(String cookies,String name) {
+        for(String part:cookies.split(";")) {
+            String p=part.trim();
+            if(p.startsWith(name+"=")) return p.substring(name.length()+1);
+        }
+        return "";
+    }
+    void saveImportedNeteaseCookie(String raw) {
+        java.util.LinkedHashMap<String,String> values=new java.util.LinkedHashMap<>();
+        String old=getSharedPreferences("netease_session",MODE_PRIVATE).getString("cookie","");
+        for(String source:new String[]{old,raw}) for(String part:source.split(";")) {
+            String p=part.trim(); int eq=p.indexOf('=');
+            if(eq>0) values.put(p.substring(0,eq).trim(),p.substring(eq+1).trim());
+        }
+        StringBuilder merged=new StringBuilder();
+        for(java.util.Map.Entry<String,String> e:values.entrySet()) {
+            if(merged.length()>0) merged.append("; ");
+            merged.append(e.getKey()).append("=").append(e.getValue());
+        }
+        getSharedPreferences("netease_session",MODE_PRIVATE).edit().putString("cookie",merged.toString())
+            .putLong("saved_at",System.currentTimeMillis()).apply();
+    }
+    void showCookieImportDialog() {
+        EditText input=new EditText(this);
+        input.setMinLines(3);input.setGravity(Gravity.TOP|Gravity.LEFT);
+        input.setHint("粘贴网易云登录 Cookie（必须包含 MUSIC_U=...）");
+        new android.app.AlertDialog.Builder(this).setTitle("导入网易云 Cookie").setView(input)
+            .setPositiveButton("验证并导入",(d,w)->{
+                String value=input.getText().toString().trim();
+                if(extractCookieValue(value,"MUSIC_U").isEmpty()) {
+                    status.setText("导入失败：Cookie 中没有 MUSIC_U");
+                    return;
+                }
+                saveImportedNeteaseCookie(value);
+                status.setText("正在验证导入的登录状态…");
+                restoreSessionOrLogin();
+            }).setNegativeButton("取消",null).show();
     }
     void showPasswordLogin(boolean email) {
         if(email) {
