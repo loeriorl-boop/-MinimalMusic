@@ -149,6 +149,7 @@ public class MainActivity extends Activity {
         right.setPadding(dp(34),dp(24),dp(30),dp(20));
         right.setBackgroundColor(0xfffbfaf7);
         root.addView(right,new LinearLayout.LayoutParams(0,-1,64));
+        TextView settingsEntry=label("●  设置",13,0xffc78354); settingsEntry.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL); settingsEntry.setPadding(dp(8),dp(4),dp(8),dp(4)); settingsEntry.setFocusable(true); settingsEntry.setOnClickListener(v->showSettings()); right.addView(settingsEntry,new LinearLayout.LayoutParams(-1,dp(34)));
 
         playbackTopSpacer=new View(this);playbackTopSpacer.setVisibility(View.VISIBLE);
         right.addView(playbackTopSpacer,new LinearLayout.LayoutParams(1,0,1));
@@ -408,6 +409,38 @@ public class MainActivity extends Activity {
         Bitmap b=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888);
         b.eraseColor(0xffd8d5cf);
         return b;
+    }
+    void showSettings(){
+        String[] items={"播放页皮肤","音源输出设备","账号与登录","缓存与存储","关于"};
+        new android.app.AlertDialog.Builder(this).setTitle("MinimalMusic 设置").setItems(items,(d,w)->{
+            if(w==0)showSkinSettings();
+            else if(w==1)showAudioRoutes();
+            else if(w==2)new android.app.AlertDialog.Builder(this).setTitle("账号与登录").setMessage(accountUid>0?"网易云账号已登录，UID："+accountUid:"尚未登录").setPositiveButton("关闭",null).show();
+            else if(w==3)new android.app.AlertDialog.Builder(this).setTitle("缓存与存储").setMessage("播放缓存由系统播放器管理；本应用不扫描本地音乐文件。").setPositiveButton("知道了",null).show();
+            else new android.app.AlertDialog.Builder(this).setTitle("关于 MinimalMusic").setMessage("MinimalMusic TV · Inter").setPositiveButton("关闭",null).show();
+        }).setNegativeButton("关闭",null).show();
+    }
+    void showSkinSettings(){
+        int current=getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0);
+        new android.app.AlertDialog.Builder(this).setTitle("正在播放页皮肤").setSingleChoiceItems(new String[]{"经典主题","封面氛围渐变","智能配色"},current,(d,w)->{
+            getSharedPreferences("minimal_settings",MODE_PRIVATE).edit().putInt("playback_skin",w).apply();
+            int base=panelColor;
+            if(w==0)left.setBackgroundColor(base);
+            else if(w==1)left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb((Color.red(base)+255)/2,(Color.green(base)+245)/2,(Color.blue(base)+235)/2),base}));
+            else left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb((Color.red(base)+255)/2,(Color.green(base)+255)/2,(Color.blue(base)+255)/2),Color.rgb(Color.red(base)/2,Color.green(base)/2,Color.blue(base)/2)}));
+            d.dismiss();
+        }).setNegativeButton("关闭",null).show();
+    }
+    void showAudioRoutes(){
+        try{
+            android.media.MediaRouter router=(android.media.MediaRouter)getSystemService(Context.MEDIA_ROUTER_SERVICE);
+            java.util.ArrayList<android.media.MediaRouter.RouteInfo> routes=new java.util.ArrayList<>();
+            java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+            for(int i=0;i<router.getRouteCount();i++){android.media.MediaRouter.RouteInfo r=router.getRouteAt(i);if(r.isEnabled()&&(r.getSupportedTypes()&android.media.MediaRouter.ROUTE_TYPE_LIVE_AUDIO)!=0){routes.add(r);labels.add(r.getName());}}
+            if(routes.size()==0){new android.app.AlertDialog.Builder(this).setTitle("音源输出设备").setMessage("系统未提供可切换设备，请在当贝系统设置中选择蓝牙或投放设备。").setPositiveButton("声音设置",(d,w)->{try{startActivity(new Intent("android.settings.SOUND_SETTINGS"));}catch(Exception ignored){}}).setNegativeButton("关闭",null).show();return;}
+            final java.util.ArrayList<android.media.MediaRouter.RouteInfo> choices=routes;
+            new android.app.AlertDialog.Builder(this).setTitle("音源输出设备").setItems(labels.toArray(new String[0]),(d,w)->router.selectRoute(android.media.MediaRouter.ROUTE_TYPE_LIVE_AUDIO,choices.get(w))).setNegativeButton("关闭",null).show();
+        }catch(Exception e){new android.app.AlertDialog.Builder(this).setTitle("音源输出设备").setMessage("当前系统不支持应用内切换，请使用系统声音设置。").setPositiveButton("关闭",null).show();}
     }
     void extractColor(Bitmap b) {
         long r=0,g=0,bl=0,n=0;
