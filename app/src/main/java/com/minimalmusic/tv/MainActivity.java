@@ -513,8 +513,10 @@ public class MainActivity extends Activity {
         if(n==0)return;
         int target=Color.rgb((int)(r/n),(int)(g/n),(int)(bl/n));
         panelColor=target;
+        // Album-art colors belong to the now-playing screen only; never recolor the library/home page.
+        if(!immersivePlayback)return;
         int skin=getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0);
-        if(skin==2){if(immersivePlayback)applySmartPalette(target);return;}
+        if(skin==2){applySmartPalette(target);return;}
         if(skin==0) { left.setBackgroundColor(target); if(right!=null){right.setBackgroundColor(0xfffbfaf7);title.setTextColor(0xff20334b);} }
         else if(skin==1) {
             left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{lighten(target,0.5f),target}));
@@ -1805,13 +1807,11 @@ public class MainActivity extends Activity {
     void leaveImmersivePlayback() {
         immersivePlayback = false;
         embeddedContentPage=false;
-        if(queuePanel!=null){left.removeView(queuePanel);queuePanel=null;}
-        if(getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0)==2){
-            left.setBackgroundColor(homePanelColor);
-            if(right!=null)right.setBackgroundColor(0xfffbfaf7);
-            if(title!=null)title.setTextColor(0xff20334b);
-            if(playbackNow!=null)playbackNow.setTextColor(0xffc78354);
-        }
+        if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;}
+        left.setBackgroundColor(homePanelColor);
+        if(right!=null)right.setBackgroundColor(0xfffbfaf7);
+        if(title!=null)title.setTextColor(0xff20334b);
+        if(playbackNow!=null)playbackNow.setTextColor(0xffc78354);
         if(playbackNow!=null) playbackNow.setVisibility(View.GONE);
         if(title!=null) title.setVisibility(View.GONE);
         if(artist!=null) artist.setVisibility(View.GONE);
@@ -1831,7 +1831,7 @@ public class MainActivity extends Activity {
         else if(searchInput!=null) searchInput.requestFocus();
     }
     @Override public void onBackPressed() {
-        if(queuePanel!=null){left.removeView(queuePanel);queuePanel=null;return;}
+        if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;return;}
         if(embeddedContentPage) { navigateEmbeddedBack(); return; }
         if(immersivePlayback) { leaveImmersivePlayback(); return; }
         if(currentPlaylistId>0) { loadLibrary(currentLibraryLabel,currentLibraryEndpoint); return; }
