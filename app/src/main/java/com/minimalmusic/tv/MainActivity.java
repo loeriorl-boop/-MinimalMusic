@@ -31,8 +31,13 @@ public class MainActivity extends Activity {
     private boolean heartModeEnabled = false;
     private boolean similarRoamEnabled = false;
     private boolean favoriteRequestPending = false;
+    private volatile int playbackRequestToken = 0;
+    private boolean currentIsPodcast = false;
+    private long currentPodcastRadioId = 0;
+    private long currentPodcastProgramId = 0;
+    private String currentPodcastName = "", currentPodcastHost = "";
     private boolean podcastSearchMode = false;
-    private TextView similarRoamView;
+    private TextView similarRoamView, roamStatusView;
     private TextView playlistsTabView, podcastsTabView;
     private boolean podcastTabSelected = false;
     private final java.util.ArrayList<Long> roamSavedIds = new java.util.ArrayList<>();
@@ -343,24 +348,25 @@ public class MainActivity extends Activity {
         TextView previousTrack=label("◁|",17,0xffaaa7a0);
         TextView playPause=label("▷",18,0xffaaa7a0);
         TextView nextTrack=label("|▷",17,0xffaaa7a0);
-        repeatTrackView=label("⇥",18,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
-        heartTrackView=label("♡",19,0xffaaa7a0);
+        repeatTrackView=label("→",20,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
+        heartTrackView=label("♡",22,0xffaaa7a0);heartTrackView.setTypeface(Typeface.create("sans-serif-rounded",Typeface.NORMAL));
         heartTrackView.setContentDescription("收藏当前歌曲");
-        similarRoamView=label("◎",20,0xffaaa7a0);
-        similarRoamView.setContentDescription("开始相似歌曲漫游");
-        TextView queueTrack=label("☰",18,0xffaaa7a0);
+        similarRoamView=label("◉",21,0xffaaa7a0);similarRoamView.setContentDescription("开始相似歌曲漫游");
+        roamStatusView=label("漫游中",9,0xffc78354);roamStatusView.setVisibility(View.GONE);
+        TextView queueTrack=label("☷",20,0xffaaa7a0);
         TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack,heartTrackView,similarRoamView,queueTrack};
         for(int ti=0;ti<transportItems.length;ti++){
-            TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);
-            control.setFocusable(true);control.setClickable(true);
-            control.setPadding(dp(8),0,dp(8),0);
+            TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);control.setIncludeFontPadding(false);
+            control.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));control.setFocusable(true);control.setClickable(true);
+            control.setPadding(0,0,0,0);control.setMinWidth(dp(42));control.setMinimumWidth(dp(42));
             control.setOnFocusChangeListener((v,focused)->{
                 ((TextView)v).setTextColor(focused?0xffc78354:0xffaaa7a0);
                 v.setBackground(focused?bg(0xffffeadb,6):bg(0x00000000,6));
                 v.setElevation(focused?dp(3):0);
             });
-            transport.addView(control,new LinearLayout.LayoutParams(0,-1,1));
+            LinearLayout.LayoutParams controlLp=new LinearLayout.LayoutParams(0,dp(42),1);controlLp.gravity=Gravity.CENTER;transport.addView(control,controlLp);
         }
+        LinearLayout roamHint=new LinearLayout(this);roamHint.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);roamHint.addView(roamStatusView);playbackControls.addView(roamHint,new LinearLayout.LayoutParams(-1,dp(12)));
         previousTrack.setOnClickListener(v->playQueueStep(-1));
         playPause.setOnClickListener(v->togglePlayback());
         nextTrack.setOnClickListener(v->playQueueStep(1));
@@ -1438,7 +1444,7 @@ public class MainActivity extends Activity {
         playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));
     }
     void updatePlaybackModeControl(){
-        String[] icons={"⇥","⟳","↻¹","⤨","♫"};
+        String[] icons={"→","↻","↻¹","⤨","♡♫"};
         String[] descriptions={"顺序播放","列表循环","单曲循环","当前列表随机播放","网易云心动模式"};
         int mode=Math.max(0,Math.min(4,playbackModeIndex));
         if(repeatTrackView!=null){
@@ -1612,6 +1618,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){runOnUiThread(()->playbackState.setText("专辑页面暂不可用"));}});
     }
     void openCurrentArtist(){
+        if(currentIsPodcast&&currentPodcastRadioId>0){openPodcastHome(currentPodcastRadioId,currentPodcastName);return;}
         long id=currentSongId(); if(id<=0)return;
         playbackState.setText("正在加载歌手页面…");
         io.execute(()->{try{
@@ -1710,6 +1717,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){runOnUiThread(()->playbackState.setText("专辑暂不可用"));}});
     }
     void openCurrentAlbumPage(){
+        if(currentIsPodcast&&currentPodcastRadioId>0){loadPodcastPrograms(currentPodcastRadioId,currentPodcastName,"");return;}
         long id=currentSongId(); if(id<=0)return;
         playbackState.setText("正在加载专辑页面…");
         io.execute(()->{try{
@@ -1957,11 +1965,13 @@ public class MainActivity extends Activity {
         if(saveOriginal)savePreRoamQueue();
         similarRoamEnabled=true;heartModeEnabled=false;shuffleEnabled=false;repeatMode=Player.REPEAT_MODE_OFF;
         if(player!=null)player.setRepeatMode(Player.REPEAT_MODE_OFF);
-        if(similarRoamView!=null){similarRoamView.setText("◎");similarRoamView.setContentDescription("漫游已开启，再按可重新选择起点或关闭");}
+        if(similarRoamView!=null){similarRoamView.setText("◉");similarRoamView.setContentDescription("漫游已开启，再按可重新选择起点或关闭");}
+        if(roamStatusView!=null)roamStatusView.setVisibility(View.VISIBLE);
         if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("正在寻找相似歌曲…");fetchSimilarRoamBatch(seed,true);
     }
     void stopSimilarRoamAndRestore(){
-        similarRoamEnabled=false;if(similarRoamView!=null){similarRoamView.setText("◎");similarRoamView.setContentDescription("开始相似歌曲漫游");}
+        similarRoamEnabled=false;if(similarRoamView!=null){similarRoamView.setText("◉");similarRoamView.setContentDescription("开始相似歌曲漫游");}
+        if(roamStatusView!=null)roamStatusView.setVisibility(View.GONE);
         queueIds.clear();queueIds.addAll(roamSavedIds);queueNames.clear();queueNames.addAll(roamSavedNames);queueArtists.clear();queueArtists.addAll(roamSavedArtists);queueArts.clear();queueArts.addAll(roamSavedArts);
         queueIndex=roamSavedIndex;int pos=queueIds.indexOf(roamSavedSongId);if(pos>=0)queueIndex=pos;
         if(queueIndex>=0&&queueIndex<queueIds.size())playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));else playbackState.setText("漫游已关闭");
@@ -2222,6 +2232,7 @@ public class MainActivity extends Activity {
         }
         if(heartTrackView!=null)heartTrackView.setText("♡");
         if(shuffleEnabled) shufflePlayedIds.add(id);
+        final int requestToken=++playbackRequestToken;
         playbackState.setText("正在连接歌曲…");
         title.setText(name);
         artist.setText(singer);
@@ -2251,6 +2262,7 @@ public class MainActivity extends Activity {
                 }
                 runOnUiThread(() -> {
                     try {
+                        if(requestToken!=playbackRequestToken)return;
                         if(player==null) {
                             player=new ExoPlayer.Builder(this).build();
                             player.setRepeatMode(Player.REPEAT_MODE_OFF);
@@ -2292,7 +2304,10 @@ public class MainActivity extends Activity {
                                 @Override public void onIsPlayingChanged(boolean playing) { if(playbackState!=null) playbackState.setText(playing?"正在播放":"已暂停"); }
                             });
                         }
-                        title.setText(name); artist.setText(singer); albumInfo.setText(currentAlbumName.toUpperCase(java.util.Locale.ROOT)); albumInfo.setVisibility(currentAlbumName.isEmpty()?View.GONE:View.VISIBLE);
+                        title.setText(name);
+                        if(currentIsPodcast){artist.setText(currentPodcastHost);albumInfo.setText(currentPodcastName);artist.setContentDescription("播主："+currentPodcastHost+"，打开播客主页");albumInfo.setContentDescription("播客专辑："+currentPodcastName+"，打开播客专辑");}
+                        else{artist.setText(singer);albumInfo.setText(currentAlbumName.toUpperCase(java.util.Locale.ROOT));artist.setContentDescription("歌手："+singer);albumInfo.setContentDescription("专辑："+currentAlbumName);}
+                        albumInfo.setVisibility((currentIsPodcast||!currentAlbumName.isEmpty())?View.VISIBLE:View.GONE);
                         playbackProgress.setProgress(0);
                         advancingAfterEnded=false;
                         player.stop(); player.setMediaItem(MediaItem.fromUri(url)); player.prepare(); player.play();
