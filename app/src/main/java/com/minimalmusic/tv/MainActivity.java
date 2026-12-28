@@ -1153,6 +1153,18 @@ public class MainActivity extends Activity {
                     if(list==null || list.length()==0){playbackState.setText("歌单暂无歌曲");return;}
                     queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIndex=-1;
                     for(int qi=0;qi<list.length();qi++){JSONObject q=list.optJSONObject(qi);if(q==null)continue;long qid=q.optLong("id");if(qid<=0)continue;String qn=q.optString("name","歌曲");String qaName="";JSONArray qar=q.optJSONArray("ar");if(qar!=null)for(int qj=0;qj<qar.length();qj++){JSONObject qa=qar.optJSONObject(qj);if(qa!=null){if(!qaName.isEmpty())qaName+=" / ";qaName+=qa.optString("name","");}}JSONObject qal=q.optJSONObject("al");queueIds.add(qid);queueNames.add(qn);queueArtists.add(qaName);queueArts.add(qal==null?"":qal.optString("picUrl",""));}
+                    // Spotify-style shuffle action at the top of each playlist page.
+                    TextView shuffleButton=label("⤨  随机播放",15,0xffffffff);
+                    shuffleButton.setGravity(Gravity.CENTER);
+                    shuffleButton.setPadding(dp(18),dp(10),dp(18),dp(10));
+                    shuffleButton.setBackground(bg(0xffc78354,24));
+                    shuffleButton.setFocusable(true);
+                    shuffleButton.setClickable(true);
+                    applyTvFocus(shuffleButton,false);
+                    shuffleButton.setOnClickListener(v -> startShuffleFromCurrentQueue());
+                    LinearLayout.LayoutParams shuffleLp=new LinearLayout.LayoutParams(-2,dp(44));
+                    shuffleLp.topMargin=dp(4);shuffleLp.bottomMargin=dp(10);
+                    results.addView(shuffleButton,shuffleLp);
                     for(int i=0;i<list.length();i++){
                         JSONObject song=list.optJSONObject(i);if(song==null)continue;
                         long sid=song.optLong("id");String sn=song.optString("name","歌曲");
@@ -1221,6 +1233,20 @@ public class MainActivity extends Activity {
         playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));
     }
     void enqueueAndPlay(long id,String name,String singer,String art){queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();shufflePlayedIds.clear();queueIds.add(id);queueNames.add(name);queueArtists.add(singer);queueArts.add(art);queueIndex=0;playSong(id,name,singer,art);}
+    void startShuffleFromCurrentQueue(){
+        if(queueIds.isEmpty()){if(playbackState!=null)playbackState.setText("当前歌单没有可播放的歌曲");return;}
+        shuffleEnabled=true;
+        shufflePlayedIds.clear();
+        if(queueIds.size()==1){queueIndex=0;}
+        else {
+            int selected=java.util.concurrent.ThreadLocalRandom.current().nextInt(queueIds.size());
+            queueIndex=selected;
+        }
+        long id=queueIds.get(queueIndex);
+        shufflePlayedIds.add(id);
+        if(playbackState!=null)playbackState.setText("随机播放：当前歌单 · 尽量避免重复");
+        playSong(id,queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));
+    }
     void toggleShuffle(){
         shuffleEnabled=!shuffleEnabled;
         shufflePlayedIds.clear();
