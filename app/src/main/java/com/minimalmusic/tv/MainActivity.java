@@ -425,21 +425,8 @@ public class MainActivity extends Activity {
         int current=getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0);
         new android.app.AlertDialog.Builder(this).setTitle("正在播放页皮肤").setSingleChoiceItems(new String[]{"经典主题","封面氛围渐变","智能配色"},current,(d,w)->{
             getSharedPreferences("minimal_settings",MODE_PRIVATE).edit().putInt("playback_skin",w).apply();
-            int base=panelColor;
-            if(immersivePlayback){
-                if(w==0) {
-                    left.setBackgroundColor(base);
-                    right.setBackgroundColor(0xfffbfaf7);
-                    title.setTextColor(0xff20334b);
-                    if(artist!=null)artist.setTextColor(0xffc78354);
-                } else if(w==1) {
-                    left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb((Color.red(base)+255)/2,(Color.green(base)+245)/2,(Color.blue(base)+235)/2),base}));
-                    right.setBackgroundColor(Color.rgb((Color.red(base)+255)/2,(Color.green(base)+250)/2,(Color.blue(base)+245)/2));
-                    title.setTextColor(0xff20334b);
-                } else {
-                    applySmartPalette(base);
-                }
-            }
+            // The three skins are mutually exclusive; classic and gradient retain their original formulas.
+            applyPlaybackSkin(w);
             d.dismiss();
         }).setNegativeButton("关闭",null).show();
     }
@@ -495,33 +482,93 @@ public class MainActivity extends Activity {
     }
     void applySmartPalette(int color) {
         if(!immersivePlayback||right==null||title==null||left==null)return;
-        int warm=paletteHue(color,18f,0.68f,1.12f);
-        int cool=paletteHue(color,42f,0.52f,0.96f);
-        int accent=paletteHue(color,155f,0.58f,1.08f);
+        int warm=paletteHue(color,18f,0.72f,1.10f);
+        int cool=paletteHue(color,42f,0.58f,0.98f);
+        int accent=paletteHue(color,155f,0.62f,1.08f);
         int leftDeep=darken(color,0.24f);
+        int rightTop=lighten(warm,0.82f);
+        int rightMid=lighten(cool,0.86f);
+        int rightBottom=lighten(accent,0.88f);
         left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{lighten(color,0.32f),leftDeep}));
-        right.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{lighten(warm,0.72f),lighten(cool,0.80f),lighten(accent,0.84f)}));
-        double luminance=(0.299*Color.red(lighten(warm,0.72f))+0.587*Color.green(lighten(warm,0.72f))+0.114*Color.blue(lighten(warm,0.72f)));
-        title.setTextColor(luminance>145?0xff20334b:0xfff7f3ed);
-        artist.setTextColor(0xffc78354);
-        if(playbackNow!=null)playbackNow.setTextColor(accent);
-        if(playbackProgress!=null)playbackProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
+        right.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{rightTop,rightMid,rightBottom}));
+        // Use a deliberately dark, stable foreground on the pale smart-palette surface.
+        title.setTextColor(0xff26384b);
+        if(artist!=null)artist.setTextColor(0xffb86f43);
+        if(playbackNow!=null)playbackNow.setTextColor(0xff536c61);
+        if(playbackStereo!=null)playbackStereo.setTextColor(0xff59636c);
+        if(playbackElapsed!=null)playbackElapsed.setTextColor(0xff59636c);
+        if(playbackDuration!=null)playbackDuration.setTextColor(0xff59636c);
+        if(playbackProgress!=null){
+            playbackProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
+            playbackProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x557b817f));
+        }
+        if(playbackTransport!=null)applySmartTransportColors(playbackTransport,accent);
+    }
+    void applySmartTransportColors(ViewGroup group,int accent) {
+        for(int i=0;i<group.getChildCount();i++){
+            View child=group.getChildAt(i);
+            if(child instanceof TextView){
+                TextView control=(TextView)child;
+                boolean selected=control.isFocused();
+                control.setTextColor(selected?accent:0xff465463);
+                control.setOnFocusChangeListener((v,focused)->{
+                    TextView t=(TextView)v;
+                    int skin=getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0);
+                    t.setTextColor(focused?0xffc78354:(skin==2?0xff465463:0xffaaa7a0));
+                    v.setBackground(focused?bg(0xffffeadb,6):bg(0x00000000,6));
+                    v.setElevation(focused?dp(3):0);
+                });
+            } else if(child instanceof ViewGroup) applySmartTransportColors((ViewGroup)child,accent);
+        }
+    }
+    void applyPlaybackSkin(int skin) {
+        if(!immersivePlayback||left==null||right==null||title==null)return;
+        int base=panelColor;
+        if(skin==0){
+            left.setBackgroundColor(base);
+            right.setBackgroundColor(0xfffbfaf7);
+            title.setTextColor(0xff20334b);
+            if(artist!=null)artist.setTextColor(0xffc78354);
+            if(playbackNow!=null)playbackNow.setTextColor(0xffc78354);
+            if(playbackStereo!=null)playbackStereo.setTextColor(0xff6f7077);
+            if(playbackElapsed!=null)playbackElapsed.setTextColor(0xff6f7077);
+            if(playbackDuration!=null)playbackDuration.setTextColor(0xff6f7077);
+            if(playbackProgress!=null){playbackProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffc78354));playbackProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x338f8b83));}
+        } else if(skin==1){
+            left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb((Color.red(base)+255)/2,(Color.green(base)+245)/2,(Color.blue(base)+235)/2),base}));
+            right.setBackgroundColor(Color.rgb((Color.red(base)+255)/2,(Color.green(base)+250)/2,(Color.blue(base)+245)/2));
+            title.setTextColor(0xff20334b);
+            if(artist!=null)artist.setTextColor(0xffc78354);
+            if(playbackNow!=null)playbackNow.setTextColor(0xffc78354);
+            if(playbackStereo!=null)playbackStereo.setTextColor(0xff6f7077);
+            if(playbackElapsed!=null)playbackElapsed.setTextColor(0xff6f7077);
+            if(playbackDuration!=null)playbackDuration.setTextColor(0xff6f7077);
+            if(playbackProgress!=null){playbackProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffc78354));playbackProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x338f8b83));}
+        } else applySmartPalette(base);
+        if(playbackTransport!=null&&skin!=2){
+            for(int i=0;i<playbackTransport.getChildCount();i++){
+                View child=playbackTransport.getChildAt(i);
+                if(child instanceof TextView){
+                    TextView control=(TextView)child;
+                    control.setTextColor(control.isFocused()?0xffc78354:0xffaaa7a0);
+                    control.setOnFocusChangeListener((v,focused)->{
+                        TextView t=(TextView)v;
+                        int activeSkin=getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0);
+                        t.setTextColor(focused?0xffc78354:(activeSkin==2?0xff465463:0xffaaa7a0));
+                        v.setBackground(focused?bg(0xffffeadb,6):bg(0x00000000,6));
+                        v.setElevation(focused?dp(3):0);
+                    });
+                }
+            }
+        }
     }
     void extractColor(Bitmap b) {
         long r=0,g=0,bl=0,n=0;
         for(int y=0;y<b.getHeight();y+=8) for(int x=0;x<b.getWidth();x+=8) { int c=b.getPixel(x,y); r+=Color.red(c);g+=Color.green(c);bl+=Color.blue(c);n++; }
         if(n==0)return;
-        int target=Color.rgb((int)(r/n),(int)(g/n),(int)(bl/n));
-        panelColor=target;
-        // Album-art colors belong to the now-playing screen only; never recolor the library/home page.
-        if(!immersivePlayback)return;
-        int skin=getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0);
-        if(skin==2){applySmartPalette(target);return;}
-        if(skin==0) { left.setBackgroundColor(target); if(right!=null){right.setBackgroundColor(0xfffbfaf7);title.setTextColor(0xff20334b);} }
-        else if(skin==1) {
-            left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{lighten(target,0.5f),target}));
-            if(right!=null){right.setBackgroundColor(lighten(target,0.86f));title.setTextColor(0xff20334b);}
-        }
+        panelColor=Color.rgb((int)(r/n),(int)(g/n),(int)(bl/n));
+        // Album artwork only updates the selected playback skin while the player page is visible.
+        if(immersivePlayback)applyPlaybackSkin(getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0));
     }
     String apiError(JSONObject response) {
         String message=response.optString("message",response.optString("msg",""));
@@ -1303,10 +1350,39 @@ public class MainActivity extends Activity {
         if(playbackState!=null)playbackState.setText("播放模式："+spokenMode);
     }
     void showSongQueueActions(long id,String name,String singer,String art){
-        new android.app.AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"下一首播放","立即播放"},(d,w)->{
-            if(w==0){int insertAt=queueIndex>=0?Math.min(queueIndex+1,queueIds.size()):0;queueIds.add(insertAt,id);queueNames.add(insertAt,name);queueArtists.add(insertAt,singer);queueArts.add(insertAt,art);playbackState.setText("已加入下一首播放");}
-            else {int pos=queueIds.indexOf(id);if(pos<0){queueIds.add(id);queueNames.add(name);queueArtists.add(singer);queueArts.add(art);pos=queueIds.size()-1;}queueIndex=pos;playSong(id,name,singer,art);}
-        }).setNegativeButton("取消",null).show();
+        if(id<=0)return;
+        final android.app.Dialog dialog=new android.app.Dialog(this);
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18),dp(14),dp(18),dp(12));
+        panel.setBackground(bg(0xfffbfaf7,16));
+        TextView heading=label(name,15,0xff20334b);heading.setMaxLines(1);heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(34)));
+        TextView addNext=label("＋   添加到下一首",14,0xff20334b);
+        addNext.setGravity(Gravity.CENTER_VERTICAL);addNext.setPadding(dp(10),0,dp(10),0);addNext.setFocusable(true);addNext.setClickable(true);
+        panel.addView(addNext,new LinearLayout.LayoutParams(-1,dp(42)));
+        TextView playNow=label("▶   立即播放",14,0xff20334b);
+        playNow.setGravity(Gravity.CENTER_VERTICAL);playNow.setPadding(dp(10),0,dp(10),0);playNow.setFocusable(true);playNow.setClickable(true);
+        panel.addView(playNow,new LinearLayout.LayoutParams(-1,dp(42)));
+        TextView cancel=label("取消",12,0xffa19a90);cancel.setGravity(Gravity.CENTER);cancel.setFocusable(true);cancel.setClickable(true);
+        panel.addView(cancel,new LinearLayout.LayoutParams(-1,dp(32)));
+        addNext.setOnClickListener(v->{
+            int insertAt=queueIndex>=0?Math.min(queueIndex+1,queueIds.size()):queueIds.size();
+            queueIds.add(insertAt,id);queueNames.add(insertAt,name);queueArtists.add(insertAt,singer);queueArts.add(insertAt,art);
+            if(playbackState!=null)playbackState.setText("已加入下一首播放");
+            dialog.dismiss();
+        });
+        playNow.setOnClickListener(v->{
+            int pos=queueIds.indexOf(id);
+            if(pos<0){queueIds.add(id);queueNames.add(name);queueArtists.add(singer);queueArts.add(art);pos=queueIds.size()-1;}
+            queueIndex=pos;playSong(id,name,singer,art);dialog.dismiss();
+        });
+        cancel.setOnClickListener(v->dialog.dismiss());
+        for(View v:new View[]{addNext,playNow,cancel})applyTvFocus(v,false);
+        dialog.setContentView(panel);
+        dialog.setOnShowListener(x->{android.view.Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(dp(330),-2);w.setGravity(Gravity.CENTER);}});
+        dialog.show();
+        if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dialog.getWindow().setLayout(dp(330),-2);dialog.getWindow().setGravity(Gravity.CENTER);}
+        addNext.requestFocus();
     }
     void showQueue(){
         if(queueNames.isEmpty()){playbackState.setText("播放队列为空");return;}
@@ -1346,6 +1422,7 @@ public class MainActivity extends Activity {
             TextView queueArtist=label(queueArtists.get(i),11,0xff99948b);queueArtist.setMaxLines(1);queueArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(queueArtist);
             row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
             applyTvFocus(row,false);
+            row.setOnLongClickListener(v->{showSongQueueActions(queueIds.get(position),queueNames.get(position),queueArtists.get(position),queueArts.get(position));return true;});
             row.setOnClickListener(v->{queueIndex=position;playSong(queueIds.get(position),queueNames.get(position),queueArtists.get(position),queueArts.get(position));if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;}});
             list.addView(row,new LinearLayout.LayoutParams(-1,-2));
         }
