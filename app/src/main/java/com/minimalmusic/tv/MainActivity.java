@@ -473,32 +473,35 @@ public class MainActivity extends Activity {
         if(!base.startsWith("https://")) { status.setText("请填写有效的 HTTPS API 地址"); return; }
         apiBase=base;
         getSharedPreferences("netease_session",MODE_PRIVATE).edit().putString("api_base",base).apply();
-        status.setText("正在连接网易云服务并获取二维码…");
+        status.setText("正在直接连接网易云官方接口…");
+        securityVerificationStarted=false;
+        if(securityPoller!=null) securityPoller.shutdownNow();
         io.execute(() -> {
             try {
-                JSONObject k=get(base+"/login/qr/key?timestamp="+System.currentTimeMillis());
-                if(k.optInt("code",200)!=200) throw new IOException("获取二维码密钥失败："+apiError(k));
+                NeteaseEapiClient client=new NeteaseEapiClient(this);
+                JSONObject k=client.qrKey();
+                if(k.optInt("code",200)!=200) throw new IOException("网易云二维码密钥接口返回："+apiError(k));
                 JSONObject keyData=k.optJSONObject("data");
                 qrKey=keyData==null?"":keyData.optString("unikey","");
-                if(qrKey.isEmpty()) throw new IOException("服务器未返回二维码密钥："+apiError(k));
-                JSONObject q=get(base+"/login/qr/create?key="+URLEncoder.encode(qrKey,"UTF-8")+"&qrimg=true");
-                if(q.optInt("code",200)!=200) throw new IOException("生成二维码失败："+apiError(q));
-                JSONObject qrData=q.optJSONObject("data");
-                String data=qrData==null?"":qrData.optString("qrimg","");
-                if(data.startsWith("data:image")) data=data.substring(data.indexOf(',')+1);
-                if(data.isEmpty()) throw new IOException("服务器未返回二维码图片："+apiError(q));
-                byte[] bytes=Base64.decode(data,Base64.DEFAULT);
-                Bitmap image=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
-                if(image==null) throw new IOException("二维码图片无法解析");
-                runOnUiThread(() -> { qr.setImageBitmap(image); status.setText("请用网易云音乐 APP 扫码"); });
+                if(qrKey.isEmpty()) throw new IOException("网易云没有返回 unikey："+apiError(k));
+                String loginUrl="https://music.163.com/login?codekey="+URLEncoder.encode(qrKey,"UTF-8");
+                Bitmap image=makeQrBitmap(loginUrl,560);
+                if(image==null) throw new IOException("本地二维码生成失败");
+                runOnUiThread(() -> { qr.setImageBitmap(image); status.setText("已直连网易云，请使用网易云音乐 APP 扫码"); });
                 if(poller!=null) poller.shutdownNow();
                 poller=Executors.newSingleThreadScheduledExecutor();
                 poller.scheduleAtFixedRate(() -> check(base),3,3,TimeUnit.SECONDS);
             } catch(Exception e) {
                 String reason=exceptionSummary(e);
-                runOnUiThread(() -> status.setText("获取二维码失败："+reason));
+                runOnUiThread(() -> status.setText("直连网易云获取二维码失败："+reason));
             }
         });
+    }
+    Bitmap makeQrBitmap(String value,int size) throws Exception {
+        com.google.zxing.common.BitMatrix matrix=new com.google.zxing.qrcode.QRCodeWriter().encode(value,com.google.zxing.BarcodeFormat.QR_CODE,size,size);
+        Bitmap bitmap=Bitmap.createBitmap(size,size,Bitmap.Config.RGB_565);
+        for(int y=0;y<size;y++) for(int x=0;x<size;x++) bitmap.setPixel(x,y,matrix.get(x,y)?0xff000000:0xffffffff);
+        return bitmap;
     }
     void showPasswordLogin(boolean email) {
         if(email) {
@@ -1812,7 +1815,7 @@ public class MainActivity extends Activity {
     }
     void check(String base) {
         try {
-            JSONObject j=get(base+"/login/qr/check?key="+URLEncoder.encode(qrKey,"UTF-8")+"&noCookie=true&timestamp="+System.currentTimeMillis());
+            JSONObject j=new NeteaseEapiClient(this).qrCheck(qrKey);
             int code=j.optInt("code",-1);
             String msg;
             if(code==801) msg="等待扫码…";
@@ -1822,11 +1825,6 @@ public class MainActivity extends Activity {
             else if(code==-462) msg="网易云要求安全验证，正在生成可用的验证二维码…";
             else msg="登录接口返回异常："+apiError(j);
             if(code==803) {
-                String cookie=j.optString("cookie","");
-                if(cookie.length()>0) {
-                    getSharedPreferences("netease_session",MODE_PRIVATE)
-                        .edit().putString("cookie",cookie).putLong("saved_at",System.currentTimeMillis()).apply();
-                }
                 try {
                     JSONObject account=get(base+"/user/account");
                     JSONObject profile=account.optJSONObject("profile");
