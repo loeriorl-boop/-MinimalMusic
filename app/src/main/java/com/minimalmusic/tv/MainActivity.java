@@ -1151,10 +1151,8 @@ public class MainActivity extends Activity {
         JSONObject album=response.optJSONObject("album");
         JSONArray tracks=album==null?null:album.optJSONArray("songs");
         if(tracks==null||tracks.length()==0)tracks=response.optJSONArray("songs");
-        if(tracks==null||tracks.length()==0){
-            JSONObject page=get(apiBase+"/album/songs?id="+albumId+"&limit=100&offset=0");
-            tracks=page.optJSONArray("songs");
-        }
+        // The current upstream API does not provide /album/songs.
+        // /album?id already returns the album payload and its songs when available.
         return tracks;
     }
     void openArtistAlbum(long albumId){
