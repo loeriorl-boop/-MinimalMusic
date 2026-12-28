@@ -510,6 +510,7 @@ public class MainActivity extends Activity {
         for(int y=0;y<b.getHeight();y+=8) for(int x=0;x<b.getWidth();x+=8) { int c=b.getPixel(x,y); r+=Color.red(c);g+=Color.green(c);bl+=Color.blue(c);n++; }
         if(n==0)return;
         int target=Color.rgb((int)(r/n),(int)(g/n),(int)(bl/n));
+        panelColor=target;
         int skin=getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0);
         if(skin==2){if(immersivePlayback)applySmartPalette(target);return;}
         if(skin==0) { left.setBackgroundColor(target); if(right!=null){right.setBackgroundColor(0xfffbfaf7);title.setTextColor(0xff20334b);} }
