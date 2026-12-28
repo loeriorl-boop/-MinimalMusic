@@ -10,6 +10,8 @@ RUN pnpm install --frozen-lockfile
 # Override the upstream QR checker: its catch block references a block-scoped
 # variable and turns upstream failures into a misleading HTTP 404.
 COPY login_qr_check.js /opt/netease-api/module/login_qr_check.js
+COPY verify_getQr.js /opt/netease-api/module/verify_getQr.js
+COPY verify_qrcodestatus.js /opt/netease-api/module/verify_qrcodestatus.js
 
 ENV PORT=3000
 EXPOSE 3000
