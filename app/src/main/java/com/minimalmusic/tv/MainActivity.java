@@ -46,6 +46,8 @@ public class MainActivity extends Activity {
     private long currentSongId = -1;
     private final java.util.ArrayList<Runnable> embeddedBackStack = new java.util.ArrayList<>();
     private int repeatMode = Player.REPEAT_MODE_ALL;
+    private boolean shuffleEnabled = false;
+    private final java.util.HashSet<Long> shufflePlayedIds = new java.util.HashSet<>();
     private long currentArtistId=0, currentAlbumId=0;
     private TextView playbackState;
     private SeekBar playbackProgress;
@@ -345,7 +347,7 @@ public class MainActivity extends Activity {
                 case 5:showCurrentComments();break;
                 case 6:showQueue();break;
                 case 7:cycleRepeat();break;
-                case 8:if(player!=null)player.setShuffleModeEnabled(!player.getShuffleModeEnabled());break;
+                case 8:toggleShuffle();break;
                 case 9:searchPodcasts();break;
                 case 10:searchMvs();break;
             }
@@ -1201,6 +1203,7 @@ public class MainActivity extends Activity {
     }
     void setSearchQueue(JSONArray songs,int selectedIndex) {
         queueIds.clear(); queueNames.clear(); queueArtists.clear(); queueArts.clear();
+        shufflePlayedIds.clear();
         if(songs!=null) for(int i=0;i<songs.length();i++) {
             JSONObject song=songs.optJSONObject(i); if(song==null) continue;
             long id=song.optLong("id"); if(id<=0) continue;
@@ -1217,8 +1220,30 @@ public class MainActivity extends Activity {
         if(queueIds.isEmpty()) { playbackState.setText("没有可播放的歌曲"); return; }
         playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));
     }
-    void enqueueAndPlay(long id,String name,String singer,String art){queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIds.add(id);queueNames.add(name);queueArtists.add(singer);queueArts.add(art);queueIndex=0;playSong(id,name,singer,art);}
-    void playQueueStep(int delta){if(queueIds.isEmpty()){playbackState.setText("播放队列为空");return;}queueIndex=(queueIndex+delta+queueIds.size())%queueIds.size();playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));}
+    void enqueueAndPlay(long id,String name,String singer,String art){queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();shufflePlayedIds.clear();queueIds.add(id);queueNames.add(name);queueArtists.add(singer);queueArts.add(art);queueIndex=0;playSong(id,name,singer,art);}
+    void toggleShuffle(){
+        shuffleEnabled=!shuffleEnabled;
+        shufflePlayedIds.clear();
+        if(shuffleEnabled && currentSongId>0) shufflePlayedIds.add(currentSongId);
+        if(playbackState!=null) playbackState.setText(shuffleEnabled?"随机播放：当前列表（尽量避免重复）":"随机播放：关闭");
+    }
+    int nextShuffleIndex(){
+        if(queueIds.size()<=1) return queueIndex;
+        java.util.ArrayList<Integer> candidates=new java.util.ArrayList<>();
+        for(int i=0;i<queueIds.size();i++) if(!shufflePlayedIds.contains(queueIds.get(i)) && i!=queueIndex) candidates.add(i);
+        if(candidates.isEmpty()){
+            shufflePlayedIds.clear();
+            if(currentSongId>0) shufflePlayedIds.add(currentSongId);
+            for(int i=0;i<queueIds.size();i++) if(i!=queueIndex) candidates.add(i);
+        }
+        return candidates.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(candidates.size()));
+    }
+    void playQueueStep(int delta){
+        if(queueIds.isEmpty()){playbackState.setText("播放队列为空");return;}
+        if(shuffleEnabled && delta>0 && queueIds.size()>1) queueIndex=nextShuffleIndex();
+        else queueIndex=(queueIndex+delta+queueIds.size())%queueIds.size();
+        playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));
+    }
     void cycleRepeat(){cycleRepeat(1);}
     void cycleRepeat(int direction){
         if(direction>=0) repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ALL:repeatMode==Player.REPEAT_MODE_ALL?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF;
@@ -1790,7 +1815,7 @@ public class MainActivity extends Activity {
                 case 2: if(player!=null) { if(player.isPlaying()) player.pause(); else player.play(); } break;
                 case 3: showQueue(); break;
                 case 4: cycleRepeat(); break;
-                case 5: if(player!=null) player.setShuffleModeEnabled(!player.getShuffleModeEnabled()); break;
+                case 5: toggleShuffle(); break;
                 case 6: showSongMore(); break;
             }
         }).setNegativeButton("关闭",null).show();
@@ -1798,6 +1823,7 @@ public class MainActivity extends Activity {
     void playSong(long id,String name,String singer,String artUrl) {
         if(id<=0) return;
         currentSongId=id;
+        if(shuffleEnabled) shufflePlayedIds.add(id);
         playbackState.setText("正在连接歌曲…");
         title.setText(name);
         artist.setText(singer);
