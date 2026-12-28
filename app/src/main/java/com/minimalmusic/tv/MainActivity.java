@@ -27,7 +27,8 @@ public class MainActivity extends Activity {
     private LinearLayout root, right, playbackControls, playbackTransport;
     private View playbackSpacer, playbackTopSpacer, playbackBottomSpacer, playbackMetadataSpacer;
     private FrameLayout left, coverFrame, queuePanel;
-    private int homePanelColor = 0xff596477;
+    private android.graphics.drawable.Drawable homeLeftBackground, homeRightBackground;
+    private boolean heartModeEnabled = false;
     private ImageView cover, qr;
     private TextView status, title, artist, albumInfo, playlistHeading, playbackNow, homeHeading, repeatTrackView;
     private String currentLibraryLabel="我的歌单", currentLibraryEndpoint="/user/playlist", currentPlaylistName="";
@@ -338,7 +339,7 @@ public class MainActivity extends Activity {
         qr.postDelayed(()->restoreSessionOrLogin(),500);
     }
     void showFeatureMenu(){
-        String[] names={"刷新我的歌单","我喜欢的","听歌排行","歌单管理","歌词","歌曲评论","播放队列","循环模式","随机播放","播客","搜索 MV"};
+        String[] names={"刷新我的歌单","我喜欢的","听歌排行","歌单管理","歌词","歌曲评论","播放队列","循环模式","随机播放","心动模式","播客","搜索 MV"};
         new android.app.AlertDialog.Builder(this).setTitle("音乐库").setItems(names,(d,w)->{
             switch(w){
                 case 0:loadLibrary("我的歌单","/user/playlist");break;
@@ -350,8 +351,9 @@ public class MainActivity extends Activity {
                 case 6:showQueue();break;
                 case 7:cycleRepeat();break;
                 case 8:toggleShuffle();break;
-                case 9:searchPodcasts();break;
-                case 10:searchMvs();break;
+                case 9:startHeartMode();break;
+                case 10:searchPodcasts();break;
+                case 11:searchMvs();break;
             }
         }).setNegativeButton("关闭",null).show();
     }
@@ -1739,6 +1741,48 @@ public class MainActivity extends Activity {
         }
         if(!queueIds.isEmpty()){queueIndex=0;playQueueStep(0);}
     }
+    void startHeartMode(){
+        long seed=currentSongId();
+        if(seed<=0){if(playbackState!=null)playbackState.setText("请先播放一首歌曲，再开启心动模式");return;}
+        if(currentPlaylistId<=0){if(playbackState!=null)playbackState.setText("心动模式需要从一个网易云歌单中播放歌曲，请先打开歌单");return;}
+        heartModeEnabled=true;
+        shuffleEnabled=false;
+        shufflePlayedIds.clear();
+        playbackState.setText("正在生成网易云心动歌单…");
+        io.execute(()->{
+            try{
+                JSONObject response=get(apiBase+"/playmode/intelligence/list?id="+seed+"&pid="+currentPlaylistId+"&sid="+seed+"&count=30");
+                JSONArray songs=response.optJSONArray("data");
+                if(songs==null)songs=response.optJSONArray("songs");
+                if(songs==null){JSONObject data=response.optJSONObject("data");if(data!=null){songs=data.optJSONArray("songs");if(songs==null)songs=data.optJSONArray("playlist");if(songs==null)songs=data.optJSONArray("dailySongs");}}
+                final JSONArray result=songs;
+                runOnUiThread(()->{
+                    if(result==null||result.length()==0){heartModeEnabled=false;playbackState.setText("网易云暂未返回心动推荐，可能是接口或歌单权限限制");return;}
+                    setSearchQueue(result,0);
+                    playbackState.setText("网易云心动模式已开启 · "+result.length()+" 首推荐");
+                });
+            }catch(Exception e){runOnUiThread(()->{heartModeEnabled=false;playbackState.setText("心动模式暂不可用："+exceptionSummary(e));});}
+        });
+    }
+    void loadMoreHeartModeSongs(){
+        if(!heartModeEnabled||currentSongId()<=0||currentPlaylistId<=0)return;
+        long seed=currentSongId();
+        io.execute(()->{
+            try{
+                JSONObject response=get(apiBase+"/playmode/intelligence/list?id="+seed+"&pid="+currentPlaylistId+"&sid="+seed+"&count=30");
+                JSONArray songs=response.optJSONArray("data");
+                if(songs==null)songs=response.optJSONArray("songs");
+                if(songs==null){JSONObject data=response.optJSONObject("data");if(data!=null){songs=data.optJSONArray("songs");if(songs==null)songs=data.optJSONArray("playlist");if(songs==null)songs=data.optJSONArray("dailySongs");}}
+                final JSONArray result=songs;
+                runOnUiThread(()->{
+                    if(!heartModeEnabled)return;
+                    if(result==null||result.length()==0){heartModeEnabled=false;playbackState.setText("心动推荐已播放完毕");return;}
+                    setSearchQueue(result,0);
+                    playbackState.setText("心动模式 · 已更新下一组推荐");
+                });
+            }catch(Exception e){runOnUiThread(()->{heartModeEnabled=false;playbackState.setText("心动推荐暂时中断");});}
+        });
+    }
     void playSimilarSongs(){
         long id=currentSongId();if(id<=0){playbackState.setText("请先播放一首歌曲");return;}
         playbackState.setText("正在寻找相似歌曲…");
@@ -1861,6 +1905,8 @@ public class MainActivity extends Activity {
         });
     }
     void enterImmersivePlayback() {
+        if(left!=null&&left.getBackground()!=null&&left.getBackground().getConstantState()!=null)homeLeftBackground=left.getBackground().getConstantState().newDrawable().mutate();
+        if(right!=null&&right.getBackground()!=null&&right.getBackground().getConstantState()!=null)homeRightBackground=right.getBackground().getConstantState().newDrawable().mutate();
         immersivePlayback = true;
         embeddedContentPage=false;
         if(getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0)==2)applySmartPalette(panelColor);
@@ -1885,10 +1931,15 @@ public class MainActivity extends Activity {
         immersivePlayback = false;
         embeddedContentPage=false;
         if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;}
-        left.setBackgroundColor(homePanelColor);
-        if(right!=null)right.setBackgroundColor(0xfffbfaf7);
+        if(left!=null&&homeLeftBackground!=null)left.setBackground(homeLeftBackground);
+        if(right!=null&&homeRightBackground!=null)right.setBackground(homeRightBackground);
         if(title!=null)title.setTextColor(0xff20334b);
+        if(artist!=null)artist.setTextColor(0xffc78354);
         if(playbackNow!=null)playbackNow.setTextColor(0xffc78354);
+        if(playbackStereo!=null)playbackStereo.setTextColor(0xff6f7077);
+        if(playbackElapsed!=null)playbackElapsed.setTextColor(0xff6f7077);
+        if(playbackDuration!=null)playbackDuration.setTextColor(0xff6f7077);
+        heartModeEnabled=false;
         if(playbackNow!=null) playbackNow.setVisibility(View.GONE);
         if(title!=null) title.setVisibility(View.GONE);
         if(artist!=null) artist.setVisibility(View.GONE);
@@ -1964,7 +2015,7 @@ public class MainActivity extends Activity {
     void togglePlayback(){if(player!=null){if(player.isPlaying())player.pause();else player.play();}}
     void showPlaybackOptions() {
         String repeat=repeatMode==Player.REPEAT_MODE_OFF?"循环关闭":repeatMode==Player.REPEAT_MODE_ALL?"列表循环":"单曲循环";
-        String[] options={"上一首","下一首",player!=null&&player.isPlaying()?"暂停":"播放", "播放队列",repeat,"随机播放","更多歌曲信息"};
+        String[] options={"上一首","下一首",player!=null&&player.isPlaying()?"暂停":"播放", "播放队列",repeat,"随机播放","心动模式","更多歌曲信息"};
         new android.app.AlertDialog.Builder(this).setTitle("播放选项").setItems(options,(dialog,which)->{
             switch(which) {
                 case 0: playQueueStep(-1); break;
@@ -1973,7 +2024,8 @@ public class MainActivity extends Activity {
                 case 3: showQueue(); break;
                 case 4: cycleRepeat(); break;
                 case 5: toggleShuffle(); break;
-                case 6: showSongMore(); break;
+                case 6: startHeartMode(); break;
+                case 7: showSongMore(); break;
             }
         }).setNegativeButton("关闭",null).show();
     }
@@ -2026,8 +2078,11 @@ public class MainActivity extends Activity {
                                                 player.seekTo(0);
                                                 player.play();
                                                 advancingAfterEnded=false;
-                                            } else if(queueIds.size()>1 && (repeatMode==Player.REPEAT_MODE_ALL || queueIndex<queueIds.size()-1)) {
+                                            } else if(queueIndex<queueIds.size()-1 || (repeatMode==Player.REPEAT_MODE_ALL&&queueIds.size()>1)) {
                                                 playQueueStep(1);
+                                            } else if(heartModeEnabled) {
+                                                advancingAfterEnded=false;
+                                                loadMoreHeartModeSongs();
                                             } else {
                                                 advancingAfterEnded=false;
                                             }
