@@ -2089,11 +2089,13 @@ public class MainActivity extends Activity {
                                                 player.seekTo(0);
                                                 player.play();
                                                 advancingAfterEnded=false;
-                                            } else if(queueIndex<queueIds.size()-1 || (repeatMode==Player.REPEAT_MODE_ALL&&queueIds.size()>1)) {
+                                            } else if(queueIndex<queueIds.size()-1) {
                                                 playQueueStep(1);
                                             } else if(heartModeEnabled) {
                                                 advancingAfterEnded=false;
                                                 loadMoreHeartModeSongs();
+                                            } else if(repeatMode==Player.REPEAT_MODE_ALL&&queueIds.size()>1) {
+                                                playQueueStep(1);
                                             } else {
                                                 advancingAfterEnded=false;
                                             }
