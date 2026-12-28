@@ -1940,7 +1940,7 @@ public class MainActivity extends Activity {
         if(queueIndex>=0&&queueIndex<queueIds.size())playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));else playbackState.setText("漫游已关闭");
     }
     void fetchSimilarRoamBatch(long seed,boolean firstBatch){
-        io.execute(()->{try{JSONObject response=get(apiBase+"/simi/song?id="+seed+"&limit=30);JSONArray songs=response.optJSONArray("songs");if(songs==null||songs.length()==0)throw new Exception("no similar songs");runOnUiThread(()->{if(!similarRoamEnabled)return;setSearchQueue(songs,0);playbackState.setText(firstBatch?"相似歌曲漫游已开始":"漫游已为你接上下一组相似歌曲");});}
+        io.execute(()->{try{JSONObject response=get(apiBase+"/simi/song?id="+seed+"&limit=30");JSONArray songs=response.optJSONArray("songs");if(songs==null||songs.length()==0)throw new Exception("no similar songs");runOnUiThread(()->{if(!similarRoamEnabled)return;setSearchQueue(songs,0);playbackState.setText(firstBatch?"相似歌曲漫游已开始":"漫游已为你接上下一组相似歌曲");});}
         catch(Exception e){runOnUiThread(()->{similarRoamEnabled=false;if(similarRoamView!=null)similarRoamView.setText("✧");playbackState.setText("相似歌曲漫游暂不可用："+exceptionSummary(e));});}});
     }
     void loadMoreSimilarRoamSongs(){if(!similarRoamEnabled)return;long seed=currentSongId();if(seed<=0){similarRoamEnabled=false;return;}playbackState.setText("正在继续探索相似歌曲…");fetchSimilarRoamBatch(seed,false);}
