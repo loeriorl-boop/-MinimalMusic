@@ -30,6 +30,15 @@ public class MainActivity extends Activity {
     private android.graphics.drawable.Drawable homeLeftBackground, homeRightBackground;
     private boolean heartModeEnabled = false;
     private boolean similarRoamEnabled = false;
+    private boolean favoriteRequestPending = false;
+    private TextView similarRoamView;
+    private final java.util.ArrayList<Long> roamSavedIds = new java.util.ArrayList<>();
+    private final java.util.ArrayList<String> roamSavedNames = new java.util.ArrayList<>();
+    private final java.util.ArrayList<String> roamSavedArtists = new java.util.ArrayList<>();
+    private final java.util.ArrayList<String> roamSavedArts = new java.util.ArrayList<>();
+    private int roamSavedIndex = -1;
+    private long roamSavedSongId = -1;
+    private final java.util.ArrayList<Long> likedSongOrder = new java.util.ArrayList<>();
     private ImageView cover, qr;
     private TextView status, title, artist, albumInfo, playlistHeading, playbackNow, homeHeading, repeatTrackView, heartTrackView;
     private String currentLibraryLabel="我的歌单", currentLibraryEndpoint="/user/playlist", currentPlaylistName="";
