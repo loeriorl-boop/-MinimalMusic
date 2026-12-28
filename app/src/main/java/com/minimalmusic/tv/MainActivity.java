@@ -482,8 +482,19 @@ public class MainActivity extends Activity {
                 JSONObject k=client.qrKey();
                 if(k.optInt("code",200)!=200) throw new IOException("网易云二维码密钥接口返回："+apiError(k));
                 JSONObject keyData=k.optJSONObject("data");
-                qrKey=keyData==null?"":keyData.optString("unikey","");
-                if(qrKey.isEmpty()) throw new IOException("网易云没有返回 unikey："+apiError(k));
+                qrKey=k.optString("unikey","");
+                if(qrKey.isEmpty() && keyData!=null) {
+                    qrKey=keyData.optString("unikey","");
+                    if(qrKey.isEmpty()) {
+                        JSONObject nested=keyData.optJSONObject("data");
+                        if(nested!=null) qrKey=nested.optString("unikey","");
+                    }
+                }
+                if(qrKey.isEmpty()) {
+                    String raw=k.toString();
+                    if(raw.length()>420) raw=raw.substring(0,420);
+                    throw new IOException("接口返回 code="+k.optInt("code",-1)+"，但响应中没有 unikey。返回内容："+raw);
+                }
                 String loginUrl="https://music.163.com/login?codekey="+URLEncoder.encode(qrKey,"UTF-8");
                 Bitmap image=makeQrBitmap(loginUrl,560);
                 if(image==null) throw new IOException("本地二维码生成失败");
