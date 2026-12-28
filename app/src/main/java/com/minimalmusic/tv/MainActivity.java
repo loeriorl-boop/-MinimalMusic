@@ -164,7 +164,7 @@ public class MainActivity extends Activity {
         right.addView(playbackNow);
         playbackMetadataSpacer=new View(this);
         right.addView(playbackMetadataSpacer,new LinearLayout.LayoutParams(1,0,1));
-        title=label("等待登录",54,0xff142d46);
+        title=label("等待登录",40,0xff142d46);
         Typeface displaySerif;
         try {
             displaySerif=Typeface.createFromAsset(getAssets(),"fonts/Inter.ttf");
@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
         title.setLetterSpacing(0f);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.topMargin=dp(12); right.addView(title,p);
-        artist=label("MinimalMusic",27,0xffc78354);
+        artist=label("MinimalMusic",20,0xffc78354);
         artist.setTypeface(displaySerif,Typeface.NORMAL);
         artist.setTextColor(0xffc78354);
         artist.setIncludeFontPadding(false);
@@ -272,8 +272,6 @@ public class MainActivity extends Activity {
         scroll.addView(results);
         p=new LinearLayout.LayoutParams(-1,0,1);p.topMargin=dp(3);appPanel.addView(scroll,p);
 
-        TextView logout=label("退出登录",11,0xffaaa7a0);
-        p=new LinearLayout.LayoutParams(-2,dp(30));p.topMargin=dp(5);p.gravity=Gravity.RIGHT;appPanel.addView(logout,p);
         playbackSpacer=new View(this);
         playbackSpacer.setVisibility(View.GONE);
         right.addView(playbackSpacer,new LinearLayout.LayoutParams(1,0,1));
@@ -323,12 +321,6 @@ public class MainActivity extends Activity {
         playbackDuration.setGravity(Gravity.RIGHT);
         playbackTimes.addView(playbackDuration,new LinearLayout.LayoutParams(0,-2,1));
 
-        logout.setOnClickListener(v->{
-            getSharedPreferences("netease_session",MODE_PRIVATE).edit().remove("cookie").remove("saved_at").apply();
-            appPanel.setVisibility(View.GONE);loginPanel.setVisibility(View.VISIBLE);if(playbackControls!=null)playbackControls.setVisibility(View.GONE);if(playbackSpacer!=null)playbackSpacer.setVisibility(View.GONE);
-            title.setText("等待登录");artist.setText("MinimalMusic");
-            status.setText("请选择登录方式：手机号验证码、邮箱密码或扫码登录");qr.setImageDrawable(null);qr.setVisibility(View.GONE);manualLoginMode=true;
-        });
         serverInput.setText(getSharedPreferences("netease_session",MODE_PRIVATE).getString("api_base","https://minimalmusic-netease-api.onrender.com"));
         apiBase=serverInput.getText().toString().trim();
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
@@ -426,9 +418,18 @@ public class MainActivity extends Activity {
         new android.app.AlertDialog.Builder(this).setTitle("正在播放页皮肤").setSingleChoiceItems(new String[]{"经典主题","封面氛围渐变","智能配色"},current,(d,w)->{
             getSharedPreferences("minimal_settings",MODE_PRIVATE).edit().putInt("playback_skin",w).apply();
             int base=panelColor;
-            if(w==0)left.setBackgroundColor(base);
-            else if(w==1)left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb((Color.red(base)+255)/2,(Color.green(base)+245)/2,(Color.blue(base)+235)/2),base}));
-            else left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb((Color.red(base)+255)/2,(Color.green(base)+255)/2,(Color.blue(base)+255)/2),Color.rgb(Color.red(base)/2,Color.green(base)/2,Color.blue(base)/2)}));
+            if(w==0) {
+                left.setBackgroundColor(base);
+                right.setBackgroundColor(0xfffbfaf7);
+                title.setTextColor(0xff20334b);
+            } else if(w==1) {
+                left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb((Color.red(base)+255)/2,(Color.green(base)+245)/2,(Color.blue(base)+235)/2),base}));
+                right.setBackgroundColor(Color.rgb((Color.red(base)+255)/2,(Color.green(base)+250)/2,(Color.blue(base)+245)/2));
+                title.setTextColor(0xff20334b);
+            } else {
+                applySmartPalette(base);
+                left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{lighten(base,0.38f),darken(base,0.28f)}));
+            }
             d.dismiss();
         }).setNegativeButton("关闭",null).show();
     }
@@ -437,20 +438,54 @@ public class MainActivity extends Activity {
             android.media.MediaRouter router=(android.media.MediaRouter)getSystemService(Context.MEDIA_ROUTER_SERVICE);
             java.util.ArrayList<android.media.MediaRouter.RouteInfo> routes=new java.util.ArrayList<>();
             java.util.ArrayList<String> labels=new java.util.ArrayList<>();
-            for(int i=0;i<router.getRouteCount();i++){android.media.MediaRouter.RouteInfo r=router.getRouteAt(i);if(r.isEnabled()&&(r.getSupportedTypes()&android.media.MediaRouter.ROUTE_TYPE_LIVE_AUDIO)!=0){routes.add(r);labels.add(r.getName().toString());}}
-            if(routes.size()==0){new android.app.AlertDialog.Builder(this).setTitle("音源输出设备").setMessage("系统未提供可切换设备，请在当贝系统设置中选择蓝牙或投放设备。").setPositiveButton("声音设置",(d,w)->{try{startActivity(new Intent("android.settings.SOUND_SETTINGS"));}catch(Exception ignored){}}).setNegativeButton("关闭",null).show();return;}
+            for(int i=0;i<router.getRouteCount();i++){android.media.MediaRouter.RouteInfo r=router.getRouteAt(i);if(r.isEnabled()&&(r.getSupportedTypes()&android.media.MediaRouter.ROUTE_TYPE_LIVE_AUDIO)!=0){routes.add(r);labels.add(r.getName().toString()+"（系统音频路由）");}}
+            android.media.AudioManager audio=(android.media.AudioManager)getSystemService(Context.AUDIO_SERVICE);
+            if(android.os.Build.VERSION.SDK_INT>=23) {
+                for(android.media.AudioDeviceInfo device:audio.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)) {
+                    int type=device.getType();
+                    if(type==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || type==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO || (android.os.Build.VERSION.SDK_INT>=31 && type==android.media.AudioDeviceInfo.TYPE_BLE_HEADSET)) {
+                        String name=device.getProductName()==null?"蓝牙音频设备":device.getProductName().toString();
+                        if(!labels.contains(name+"（蓝牙已连接，系统管理输出）")) labels.add(name+"（蓝牙已连接，系统管理输出）");
+                    }
+                }
+            }
+            if(labels.size()==0){new android.app.AlertDialog.Builder(this).setTitle("音源输出设备").setMessage("目前系统没有报告已连接的蓝牙音频设备。请先在当贝系统设置中配对并连接蓝牙耳机/音箱，再返回此处刷新。").setPositiveButton("蓝牙设置",(d,w)->{try{startActivity(new Intent("android.settings.BLUETOOTH_SETTINGS"));}catch(Exception ignored){try{startActivity(new Intent("android.settings.SETTINGS"));}catch(Exception ignored2){}}}).setNegativeButton("关闭",null).show();return;}
             final java.util.ArrayList<android.media.MediaRouter.RouteInfo> choices=routes;
-            new android.app.AlertDialog.Builder(this).setTitle("音源输出设备").setItems(labels.toArray(new String[0]),(d,w)->router.selectRoute(android.media.MediaRouter.ROUTE_TYPE_LIVE_AUDIO,choices.get(w))).setNegativeButton("关闭",null).show();
+            new android.app.AlertDialog.Builder(this).setTitle("音源输出设备").setItems(labels.toArray(new String[0]),(d,w)->{
+                if(w<choices.size()) router.selectRoute(android.media.MediaRouter.ROUTE_TYPE_LIVE_AUDIO,choices.get(w));
+                else new android.app.AlertDialog.Builder(this).setTitle("蓝牙设备由系统管理").setMessage("此设备已被 Android 检测为蓝牙音频输出。Android 7.1 不允许普通应用直接指定某个 A2DP 设备；请在当贝蓝牙设置中选择该设备，系统会自动将音乐输出切换过去。").setPositiveButton("打开蓝牙设置",(dd,ww)->{try{startActivity(new Intent("android.settings.BLUETOOTH_SETTINGS"));}catch(Exception ignored){}}).setNegativeButton("关闭",null).show();
+            }).setNegativeButton("刷新", (d,w)->showAudioRoutes()).setNeutralButton("关闭",null).show();
         }catch(Exception e){new android.app.AlertDialog.Builder(this).setTitle("音源输出设备").setMessage("当前系统不支持应用内切换，请使用系统声音设置。").setPositiveButton("关闭",null).show();}
+    }
+    int lighten(int color,float amount) {
+        return Color.rgb((int)(Color.red(color)+(255-Color.red(color))*amount),(int)(Color.green(color)+(255-Color.green(color))*amount),(int)(Color.blue(color)+(255-Color.blue(color))*amount));
+    }
+    int darken(int color,float amount) {
+        return Color.rgb((int)(Color.red(color)*(1f-amount)),(int)(Color.green(color)*(1f-amount)),(int)(Color.blue(color)*(1f-amount)));
+    }
+    void applySmartPalette(int color) {
+        if(right==null || title==null)return;
+        int soft=lighten(color,0.78f);
+        right.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{soft,lighten(color,0.90f)}));
+        double luminance=(0.299*Color.red(soft)+0.587*Color.green(soft)+0.114*Color.blue(soft));
+        title.setTextColor(luminance>145?0xff20334b:0xfff7f3ed);
+        artist.setTextColor(0xffc78354);
     }
     void extractColor(Bitmap b) {
         long r=0,g=0,bl=0,n=0;
         for(int y=0;y<b.getHeight();y+=8) for(int x=0;x<b.getWidth();x+=8) { int c=b.getPixel(x,y); r+=Color.red(c);g+=Color.green(c);bl+=Color.blue(c);n++; }
         if(n==0)return;
         int target=Color.rgb((int)(r/n),(int)(g/n),(int)(bl/n));
-        left.setBackgroundColor(target);
         panelColor=target;
-        if(title!=null) title.setTextColor(0xff20334b);
+        int skin=getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0);
+        if(skin==0) { left.setBackgroundColor(target); if(right!=null){right.setBackgroundColor(0xfffbfaf7);title.setTextColor(0xff20334b);} }
+        else if(skin==1) {
+            left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{lighten(target,0.5f),target}));
+            if(right!=null){right.setBackgroundColor(lighten(target,0.86f));title.setTextColor(0xff20334b);}
+        } else {
+            applySmartPalette(target);
+            left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{lighten(target,0.38f),darken(target,0.28f)}));
+        }
     }
     String apiError(JSONObject response) {
         String message=response.optString("message",response.optString("msg",""));
