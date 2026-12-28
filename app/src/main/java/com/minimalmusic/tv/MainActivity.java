@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
     private final java.util.ArrayList<String> queueArtists = new java.util.ArrayList<>();
     private final java.util.ArrayList<String> queueArts = new java.util.ArrayList<>();
     private int queueIndex = -1;
+    private long currentSongId = -1;
     private final java.util.ArrayList<Runnable> embeddedBackStack = new java.util.ArrayList<>();
     private int repeatMode = Player.REPEAT_MODE_ALL;
     private long currentArtistId=0, currentAlbumId=0;
@@ -288,7 +289,8 @@ public class MainActivity extends Activity {
         TextView playPause=label("▶",16,0xffaaa7a0);
         TextView nextTrack=label("⏭",16,0xffaaa7a0);
         repeatTrackView=label("↻",17,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
-        TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack};
+        TextView queueTrack=label("☷",17,0xffaaa7a0);
+        TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack,queueTrack};
         for(int ti=0;ti<transportItems.length;ti++){
             TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);
             control.setFocusable(true);control.setClickable(true);
@@ -304,6 +306,8 @@ public class MainActivity extends Activity {
         playPause.setOnClickListener(v->togglePlayback());
         nextTrack.setOnClickListener(v->playQueueStep(1));
         repeatTrack.setOnClickListener(v->cycleRepeat());
+        queueTrack.setContentDescription("当前播放列表");
+        queueTrack.setOnClickListener(v->showQueue());
         playbackStereo=label("STEREO",12,0xff6f7077);
         playbackStereo.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         playbackStereo.setLetterSpacing(.14f);
@@ -1050,8 +1054,13 @@ public class MainActivity extends Activity {
                         textCol.setOrientation(LinearLayout.VERTICAL);
                         textCol.setPadding(dp(13),0,0,0);
                         TextView songTitle=label(name,15,0xff20334b);
+                        TextView playingMark=label("▶ 正在播放",11,0xffc78354);
+                        playingMark.setGravity(Gravity.CENTER_VERTICAL);
                         TextView songArtist=label(singer.isEmpty()?"":singer,12,0xff99948b);
-                        textCol.addView(songTitle);
+                        LinearLayout titleLine=new LinearLayout(this);titleLine.setOrientation(LinearLayout.HORIZONTAL);titleLine.setGravity(Gravity.CENTER_VERTICAL);
+                        titleLine.addView(songTitle,new LinearLayout.LayoutParams(0,-2,1));
+                        if(sid==currentSongId) titleLine.addView(playingMark,new LinearLayout.LayoutParams(-2,-2));
+                        textCol.addView(titleLine);
                         LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);
                         artistLp.topMargin=dp(3);textCol.addView(songArtist,artistLp);
                         row.addView(textCol,new LinearLayout.LayoutParams(0,-2,1));
@@ -1164,7 +1173,11 @@ public class MainActivity extends Activity {
                         LinearLayout textCol=new LinearLayout(this);
                         textCol.setOrientation(LinearLayout.VERTICAL);
                         textCol.setPadding(dp(13),0,0,0);
-                        textCol.addView(label(sn,15,0xff20334b));
+                        LinearLayout titleLine=new LinearLayout(this);titleLine.setOrientation(LinearLayout.HORIZONTAL);titleLine.setGravity(Gravity.CENTER_VERTICAL);
+                        TextView playlistSongTitle=label(sn,15,0xff20334b);
+                        titleLine.addView(playlistSongTitle,new LinearLayout.LayoutParams(0,-2,1));
+                        if(sid==currentSongId) titleLine.addView(label("▶ 正在播放",11,0xffc78354),new LinearLayout.LayoutParams(-2,-2));
+                        textCol.addView(titleLine);
                         TextView artistLine=label(singer,12,0xff99948b);
                         LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(3);
                         textCol.addView(artistLine,artistLp);
@@ -1232,7 +1245,10 @@ public class MainActivity extends Activity {
             imageView.setBackground(bg(0xffeee9e1,6)); row.addView(imageView,new LinearLayout.LayoutParams(dp(42),dp(42)));
             String artwork=queueArts.get(i); if(artwork!=null && !artwork.isEmpty()) loadSmallArtwork(artwork,imageView);
             LinearLayout labels=new LinearLayout(this); labels.setOrientation(LinearLayout.VERTICAL); labels.setPadding(dp(12),0,0,0);
-            labels.addView(label(queueNames.get(i),14,0xff20334b));
+            TextView queueTitle=label(queueNames.get(i),14,0xff20334b);
+            if(i==queueIndex || queueIds.get(i)==currentSongId) queueTitle.setText("▶  "+queueNames.get(i));
+            if(i==queueIndex || queueIds.get(i)==currentSongId) queueTitle.setTextColor(0xffc78354);
+            labels.addView(queueTitle);
             labels.addView(label(queueArtists.get(i),12,0xff99948b));
             row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
             applyTvFocus(row,false);
@@ -1781,6 +1797,7 @@ public class MainActivity extends Activity {
     }
     void playSong(long id,String name,String singer,String artUrl) {
         if(id<=0) return;
+        currentSongId=id;
         playbackState.setText("正在连接歌曲…");
         title.setText(name);
         artist.setText(singer);
