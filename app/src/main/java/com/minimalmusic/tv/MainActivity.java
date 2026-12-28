@@ -68,6 +68,8 @@ public class MainActivity extends Activity {
     private ScheduledExecutorService poller;
     private ScheduledExecutorService securityPoller;
     private volatile boolean securityVerificationStarted = false;
+    private String pendingPhoneCaptchaPhone = "";
+    private String pendingPhoneCaptchaCode = "";
     private int panelColor = 0xff596477;
     private boolean immersivePlayback = false;
     private boolean embeddedContentPage = false;
@@ -538,7 +540,14 @@ public class MainActivity extends Activity {
         io.execute(()->{
             try {
                 JSONObject result=get(apiBase+"/captcha/sent?phone="+URLEncoder.encode(phone,"UTF-8")+"&ctcode=86&timestamp="+System.currentTimeMillis());
-                if(result.optInt("code",0)!=200) throw new IOException(result.optString("message",result.optString("msg","验证码发送失败")));
+                int sendCode = result.optInt("code",0);
+                if(sendCode == -462) {
+                    pendingPhoneCaptchaPhone = phone;
+                    pendingPhoneCaptchaCode = "";
+                    startSecurityVerification(result, apiBase);
+                    return;
+                }
+                if(sendCode!=200) throw new IOException(result.optString("message",result.optString("msg","验证码发送失败")));
                 runOnUiThread(()->showPhoneCaptchaDialog(phone));
             } catch(Exception e) {
                 String message=e.getMessage()==null?"验证码发送失败":e.getMessage();
@@ -561,9 +570,23 @@ public class MainActivity extends Activity {
         io.execute(()->{
             try {
                 JSONObject verified=get(apiBase+"/captcha/verify?phone="+URLEncoder.encode(phone,"UTF-8")+"&captcha="+URLEncoder.encode(captcha,"UTF-8")+"&ctcode=86&timestamp="+System.currentTimeMillis());
-                if(verified.optInt("code",0)!=200) throw new IOException(verified.optString("message",verified.optString("msg","验证码不正确或已过期")));
+                int verifyCode = verified.optInt("code",0);
+                if(verifyCode == -462) {
+                    pendingPhoneCaptchaPhone = phone;
+                    pendingPhoneCaptchaCode = captcha;
+                    startSecurityVerification(verified, apiBase);
+                    return;
+                }
+                if(verifyCode!=200) throw new IOException(verified.optString("message",verified.optString("msg","验证码不正确或已过期")));
                 JSONObject result=get(apiBase+"/login/cellphone?phone="+URLEncoder.encode(phone,"UTF-8")+"&captcha="+URLEncoder.encode(captcha,"UTF-8")+"&countrycode=86&timestamp="+System.currentTimeMillis());
-                if(result.optInt("code",0)!=200) throw new IOException(result.optString("message",result.optString("msg","登录未成功")));
+                int loginCode = result.optInt("code",0);
+                if(loginCode == -462) {
+                    pendingPhoneCaptchaPhone = phone;
+                    pendingPhoneCaptchaCode = captcha;
+                    startSecurityVerification(result, apiBase);
+                    return;
+                }
+                if(loginCode!=200) throw new IOException(result.optString("message",result.optString("msg","登录未成功")));
                 JSONObject accountInfo=get(apiBase+"/user/account");
                 JSONObject profile=accountInfo.optJSONObject("profile");
                 String nickname=profile==null?"网易云账号":profile.optString("nickname","网易云账号");
@@ -1680,20 +1703,26 @@ public class MainActivity extends Activity {
     void startSecurityVerification(JSONObject challenge, String base) {
         if (securityVerificationStarted) return;
         JSONObject v = challenge.optJSONObject("verification");
-        if (v == null || v.optString("vid").isEmpty() || v.optString("type").isEmpty()
-                || v.optString("token").isEmpty() || v.optString("evid").isEmpty()
-                || v.optString("sign").isEmpty()) {
+        if (v == null) v = challenge.optJSONObject("data");
+        if (v == null) v = new JSONObject();
+        String verifyId = v.optString("vid", v.optString("verifyId", ""));
+        String verifyType = v.optString("type", v.optString("verifyType", ""));
+        String verifyToken = v.optString("token", v.optString("verifyToken", ""));
+        JSONObject verifyParams = v.optJSONObject("params");
+        String eventId = verifyParams == null ? v.optString("evid", "") : verifyParams.optString("event_id", "");
+        String verifySign = verifyParams == null ? v.optString("sign", "") : verifyParams.optString("sign", "");
+        if (verifyId.isEmpty() || verifyType.isEmpty() || verifyToken.isEmpty() || eventId.isEmpty() || verifySign.isEmpty()) {
             runOnUiThread(() -> status.setText("网易云要求安全验证，但验证参数不完整。请重新获取二维码后再试。"));
             return;
         }
         securityVerificationStarted = true;
         io.execute(() -> {
             try {
-                String endpoint = base + "/verify/getQr?vid=" + URLEncoder.encode(v.optString("vid"), "UTF-8")
-                    + "&type=" + URLEncoder.encode(v.optString("type"), "UTF-8")
-                    + "&token=" + URLEncoder.encode(v.optString("token"), "UTF-8")
-                    + "&evid=" + URLEncoder.encode(v.optString("evid"), "UTF-8")
-                    + "&sign=" + URLEncoder.encode(v.optString("sign"), "UTF-8");
+                String endpoint = base + "/verify/getQr?vid=" + URLEncoder.encode(verifyId, "UTF-8")
+                    + "&type=" + URLEncoder.encode(verifyType, "UTF-8")
+                    + "&token=" + URLEncoder.encode(verifyToken, "UTF-8")
+                    + "&evid=" + URLEncoder.encode(eventId, "UTF-8")
+                    + "&sign=" + URLEncoder.encode(verifySign, "UTF-8");
                 JSONObject response = getFollowingRedirects(endpoint);
                 JSONObject data = response.optJSONObject("data");
                 if (data == null) data = response;
@@ -1740,7 +1769,16 @@ public class MainActivity extends Activity {
                             if (securityPoller != null) securityPoller.shutdown();
                             securityVerificationStarted = false;
                             runOnUiThread(() -> status.setText("安全验证已通过，正在继续登录…"));
-                            check(base);
+                            if (!pendingPhoneCaptchaPhone.isEmpty()) {
+                                String retryPhone = pendingPhoneCaptchaPhone;
+                                String retryCode = pendingPhoneCaptchaCode;
+                                pendingPhoneCaptchaPhone = "";
+                                pendingPhoneCaptchaCode = "";
+                                if (!retryCode.isEmpty()) performPhoneCaptchaLogin(retryPhone, retryCode);
+                                else sendPhoneCaptcha(retryPhone);
+                            } else {
+                                check(base);
+                            }
                         } else if (qrCodeStatus == 21) {
                             if (securityPoller != null) securityPoller.shutdown();
                             securityVerificationStarted = false;
