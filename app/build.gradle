@@ -6,6 +6,12 @@ android {
     namespace 'com.minimalmusic.tv'
     compileSdk 35
 
+    // AGP 8+ disables BuildConfig generation by default.
+    // MainActivity uses BuildConfig.VERSION_NAME on the About screen.
+    buildFeatures {
+        buildConfig true
+    }
+
     defaultConfig {
         applicationId 'com.minimalmusic.tv'
         minSdk 23
