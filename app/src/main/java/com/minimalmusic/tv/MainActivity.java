@@ -1304,7 +1304,6 @@ public class MainActivity extends Activity {
         queuePanel=new FrameLayout(this);
         queuePanel.setBackground(bg(0xfffbfaf7,16));
         queuePanel.setElevation(dp(18));
-        LinearLayout.LayoutParams outer=new LinearLayout.LayoutParams(-1,dp(330));
         FrameLayout.LayoutParams panelLp=new FrameLayout.LayoutParams(-1,dp(330),Gravity.BOTTOM|Gravity.LEFT);
         left.addView(queuePanel,panelLp);
         LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);
@@ -1823,6 +1822,7 @@ public class MainActivity extends Activity {
         else if(searchInput!=null) searchInput.requestFocus();
     }
     @Override public void onBackPressed() {
+        if(queuePanel!=null){left.removeView(queuePanel);queuePanel=null;return;}
         if(embeddedContentPage) { navigateEmbeddedBack(); return; }
         if(immersivePlayback) { leaveImmersivePlayback(); return; }
         if(currentPlaylistId>0) { loadLibrary(currentLibraryLabel,currentLibraryEndpoint); return; }
