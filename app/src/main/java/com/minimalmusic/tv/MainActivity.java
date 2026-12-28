@@ -35,6 +35,8 @@ public class MainActivity extends Activity {
     private boolean currentIsPodcast = false;
     private long currentPodcastRadioId = 0;
     private long currentPodcastProgramId = 0;
+    private boolean podcastQueueActive = false;
+    private final java.util.ArrayList<Long> queuePodcastProgramIds = new java.util.ArrayList<>();
     private String currentPodcastName = "", currentPodcastHost = "";
     private boolean podcastSearchMode = false;
     private TextView similarRoamView, roamStatusView;
@@ -1099,16 +1101,29 @@ public class MainActivity extends Activity {
             } catch(Exception e) { runOnUiThread(() -> playbackState.setText("播客搜索失败：检查 API 服务")); }
         });
     }
+    void openPodcastHome(long rid,String radioName){
+        playbackState.setText("正在打开播客主页…");
+        io.execute(()->{try{JSONObject response=get(apiBase+"/dj/detail?rid="+rid);JSONObject data=response.optJSONObject("data");if(data==null)data=response.optJSONObject("dj");String name=data==null?radioName:data.optString("name",radioName);String cover=data==null?"":data.optString("picUrl","");runOnUiThread(()->loadPodcastPrograms(rid,name,cover));}catch(Exception e){runOnUiThread(()->playbackState.setText("播客主页暂时无法打开"));}});
+    }
     void loadPodcastPrograms(long rid,String radioName,String art) {
         playbackState.setText("正在读取播客节目…");results.removeAllViews();
         io.execute(() -> {
             try {
                 JSONObject response=get(apiBase+"/dj/program?rid="+rid+"&limit=30");
                 JSONArray programs=response.optJSONArray("programs");
+                JSONObject radioDetail=null;String hostName="";
+                try{radioDetail=get(apiBase+"/dj/detail?rid="+rid);JSONObject dj=radioDetail.optJSONObject("data");if(dj==null)dj=radioDetail.optJSONObject("dj");if(dj!=null){JSONObject owner=dj.optJSONObject("dj");hostName=owner==null?dj.optString("nickname",""):owner.optString("nickname","");}}catch(Exception ignored){}
+                final String podcastHost=hostName;
                 runOnUiThread(() -> {
                     results.removeAllViews();
                     if(programs==null || programs.length()==0) { playbackState.setText("该播客暂时没有可用节目"); return; }
+                    queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queuePodcastProgramIds.clear();shufflePlayedIds.clear();podcastQueueActive=true;queueIndex=0;
                     for(int i=0;i<programs.length();i++) {
+                        JSONObject qProgram=programs.optJSONObject(i);if(qProgram==null)continue;JSONObject qMain=qProgram.optJSONObject("mainSong");long qSong=qMain==null?0:qMain.optLong("id");if(qSong<=0)continue;
+                        String qName=qProgram.optString("name","播客单集");String qArt=qProgram.optString("coverUrl",qProgram.optString("picUrl",art));
+                        queueIds.add(qSong);queueNames.add(qName);queueArtists.add(podcastHost);queueArts.add(qArt==null?"":qArt);queuePodcastProgramIds.add(qProgram.optLong("id"));
+                    }
+                    if(queueIds.isEmpty()){podcastQueueActive=false;playbackState.setText("节目列表没有可播放音频");return;}
                         JSONObject program=programs.optJSONObject(i); if(program==null) continue;
                         JSONObject main=program.optJSONObject("mainSong");
                         long songId=main==null?0:main.optLong("id");
@@ -1119,7 +1134,7 @@ public class MainActivity extends Activity {
                         ImageView cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(bg(0xffeee9e1,7));item.addView(cover,new LinearLayout.LayoutParams(dp(48),dp(48)));if(episodeArt!=null&&episodeArt.startsWith("http"))loadSmallArtwork(episodeArt,cover);
                         LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setPadding(dp(10),0,0,0);details.addView(label(name,13,0xff20334b));details.addView(label(duration>0?(duration/60000)+" 分钟":"播客单集",11,0xff99948b));item.addView(details,new LinearLayout.LayoutParams(0,-2,1));
                         item.setOnClickListener(v -> {
-                            if(songId>0) playSong(songId,name,radioName,episodeArt);
+                            if(songId>0){int selected=queueIds.indexOf(songId);if(selected>=0)queueIndex=selected;currentPodcastRadioId=rid;currentPodcastName=radioName;currentPodcastHost=podcastHost;currentPodcastProgramId=program.optLong("id");currentIsPodcast=true;playSong(songId,name,podcastHost,episodeArt);}
                             else playbackState.setText("此节目没有可用的标准音频资源");
                         });
                         results.addView(item,new LinearLayout.LayoutParams(-1,-2));
@@ -1312,6 +1327,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){runOnUiThread(()->playbackState.setText("读取歌单失败"));}});
     }
     void loadPlaylist(long id,String name) {
+        podcastQueueActive=false;queuePodcastProgramIds.clear();currentIsPodcast=false;
         currentPlaylistId=id; currentPlaylistName=name;
         if(homeHeading!=null)homeHeading.setText(name);
         if(playlistHeading!=null)playlistHeading.setText(name);
@@ -1387,6 +1403,7 @@ public class MainActivity extends Activity {
         });
     }
     void setSearchQueue(JSONArray songs,int selectedIndex) {
+        podcastQueueActive=false;queuePodcastProgramIds.clear();currentIsPodcast=false;
         queueIds.clear(); queueNames.clear(); queueArtists.clear(); queueArts.clear();
         shufflePlayedIds.clear();
         if(songs!=null) for(int i=0;i<songs.length();i++) {
@@ -1405,7 +1422,7 @@ public class MainActivity extends Activity {
         if(queueIds.isEmpty()) { playbackState.setText("没有可播放的歌曲"); return; }
         playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));
     }
-    void enqueueAndPlay(long id,String name,String singer,String art){queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();shufflePlayedIds.clear();queueIds.add(id);queueNames.add(name);queueArtists.add(singer);queueArts.add(art);queueIndex=0;playSong(id,name,singer,art);}
+    void enqueueAndPlay(long id,String name,String singer,String art){podcastQueueActive=false;queuePodcastProgramIds.clear();currentIsPodcast=false;queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();shufflePlayedIds.clear();queueIds.add(id);queueNames.add(name);queueArtists.add(singer);queueArts.add(art);queueIndex=0;playSong(id,name,singer,art);}
     void startShuffleFromCurrentQueue(){
         if(queueIds.isEmpty()){if(playbackState!=null)playbackState.setText("当前歌单没有可播放的歌曲");return;}
         shuffleEnabled=true;
@@ -2227,6 +2244,9 @@ public class MainActivity extends Activity {
         currentSongId=id;
         int existing=queueIds.indexOf(id);
         if(existing>=0) queueIndex=existing;
+        if(podcastQueueActive&&existing>=0&&existing<queuePodcastProgramIds.size()){
+            currentIsPodcast=true;currentPodcastProgramId=queuePodcastProgramIds.get(existing);
+        }else if(!podcastQueueActive){currentIsPodcast=false;currentPodcastProgramId=0;}
         else if(queueIds.isEmpty()){
             queueIds.add(id);queueNames.add(name);queueArtists.add(singer);queueArts.add(artUrl==null?"":artUrl);queueIndex=0;
         }
