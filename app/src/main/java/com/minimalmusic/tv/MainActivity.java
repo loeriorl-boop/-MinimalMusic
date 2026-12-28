@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
     private ScheduledExecutorService poller;
     private ScheduledExecutorService securityPoller;
     private volatile boolean securityVerificationStarted = false;
+    private volatile boolean manualLoginMode = false;
     private String pendingPhoneCaptchaPhone = "";
     private String pendingPhoneCaptchaCode = "";
     private int panelColor = 0xff596477;
@@ -234,11 +235,11 @@ public class MainActivity extends Activity {
         otherLogin.addView(phoneLogin,new LinearLayout.LayoutParams(0,-1,1));
         TextView emailLogin=actionText("邮箱密码");
         LinearLayout.LayoutParams emailLp=new LinearLayout.LayoutParams(0,-1,1);emailLp.leftMargin=dp(8);otherLogin.addView(emailLogin,emailLp);
-        phoneLogin.setOnClickListener(v->{stopQrPollingForManualLogin();showPasswordLogin(false);});
-        emailLogin.setOnClickListener(v->{stopQrPollingForManualLogin();showPasswordLogin(true);});
+        phoneLogin.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showPasswordLogin(false);});
+        emailLogin.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showPasswordLogin(true);});
         TextView qrMode=actionText("使用扫码登录");
         p=new LinearLayout.LayoutParams(-1,dp(34));p.topMargin=dp(5);loginPanel.addView(qrMode,p);
-        qrMode.setOnClickListener(v->{qr.setVisibility(View.VISIBLE);status.setText("正在重新获取二维码…");startLogin();});
+        qrMode.setOnClickListener(v->{manualLoginMode=false;qr.setVisibility(View.VISIBLE);status.setText("正在重新获取二维码…");startLogin();});
         serverInput=new EditText(this);serverInput.setSingleLine(true);serverInput.setTextSize(12);
         serverInput.setHint("网易云 API 地址");
         serverInput.setShowSoftInputOnFocus(false);
@@ -249,7 +250,7 @@ public class MainActivity extends Activity {
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(7);loginPanel.addView(status,p);
         TextView retry=actionText("重新获取二维码");
         p=new LinearLayout.LayoutParams(-2,dp(38));p.topMargin=dp(8);loginPanel.addView(retry,p);
-        retry.setOnClickListener(v->startLogin());
+        retry.setOnClickListener(v->{manualLoginMode=false;startLogin();});
 
         appPanel=new LinearLayout(this);
         appPanel.setOrientation(LinearLayout.VERTICAL);
@@ -333,7 +334,7 @@ public class MainActivity extends Activity {
             getSharedPreferences("netease_session",MODE_PRIVATE).edit().remove("cookie").remove("saved_at").apply();
             appPanel.setVisibility(View.GONE);loginPanel.setVisibility(View.VISIBLE);if(playbackControls!=null)playbackControls.setVisibility(View.GONE);if(playbackSpacer!=null)playbackSpacer.setVisibility(View.GONE);
             title.setText("等待登录");artist.setText("MinimalMusic");
-            status.setText("已退出登录，请重新扫码");qr.setImageDrawable(null);startLogin();
+            status.setText("请选择登录方式：手机号验证码、邮箱密码或扫码登录");qr.setImageDrawable(null);qr.setVisibility(View.GONE);manualLoginMode=true;
         });
         serverInput.setText(getSharedPreferences("netease_session",MODE_PRIVATE).getString("api_base","https://minimalmusic-netease-api.onrender.com"));
         apiBase=serverInput.getText().toString().trim();
@@ -364,7 +365,7 @@ public class MainActivity extends Activity {
     void restoreSessionOrLogin() {
         setLoginLayout(true);
         String cookie=getSharedPreferences("netease_session",MODE_PRIVATE).getString("cookie","");
-        if(cookie.isEmpty()) { startLogin(); return; }
+        if(cookie.isEmpty()) { manualLoginMode=true; qr.setVisibility(View.GONE); status.setText("请选择登录方式：手机号验证码、邮箱密码或扫码登录"); return; }
         status.setText("正在恢复网易云登录状态…");
         io.execute(() -> {
             try {
@@ -472,6 +473,7 @@ public class MainActivity extends Activity {
         return message;
     }
     void startLogin() {
+        if(manualLoginMode) return;
         String base=serverInput.getText().toString().trim().replaceAll("/+$","");
         if(!base.startsWith("https://")) { status.setText("请填写有效的 HTTPS API 地址"); return; }
         apiBase=base;
@@ -518,6 +520,7 @@ public class MainActivity extends Activity {
         return bitmap;
     }
     void stopQrPollingForManualLogin() {
+        manualLoginMode=true;
         if(poller!=null) { poller.shutdownNow(); poller=null; }
         if(securityPoller!=null) { securityPoller.shutdownNow(); securityPoller=null; }
         securityVerificationStarted=false;
@@ -1835,6 +1838,7 @@ public class MainActivity extends Activity {
         });
     }
     void check(String base) {
+        if(manualLoginMode) { if(poller!=null) poller.shutdownNow(); return; }
         try {
             JSONObject j=new NeteaseEapiClient(this).qrCheck(qrKey);
             int code=j.optInt("code",-1);
