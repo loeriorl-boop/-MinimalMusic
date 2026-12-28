@@ -1,4 +1,5 @@
 const createOption = require('../util/option.js')
+const sessions = require('./minimalmusic_qr_session')
 
 const describeUpstreamError = (error) => {
   if (error == null) return 'Unknown upstream QR login error'
@@ -16,9 +17,12 @@ const describeUpstreamError = (error) => {
 
 module.exports = async (query, request) => {
   const data = { key: query.key, type: 3 }
+  const originalCookie = sessions.get(query.key)
+  const requestQuery = originalCookie ? { ...query, cookie: originalCookie } : query
   try {
-    const result = await request('/api/login/qrcode/client/login', data, createOption(query))
+    const result = await request('/api/login/qrcode/client/login', data, createOption(requestQuery))
     const cookies = Array.isArray(result.cookie) ? result.cookie : []
+    sessions.update(query.key, cookies)
     return {
       status: 200,
       body: { ...(result.body || {}), cookie: cookies.join(';') },
@@ -28,7 +32,7 @@ module.exports = async (query, request) => {
     const upstream = error && error.body ? error.body : {}
     const upstreamData = upstream.data && typeof upstream.data === 'object' ? upstream.data : {}
     const challengeCookies = Array.isArray(error && error.cookie) ? error.cookie : []
-    const challengeCookie = challengeCookies.map((item) => String(item).split(';', 1)[0].trim()).filter((item) => item.includes('=')).join('; ')
+    const challengeCookie = sessions.update(query.key, challengeCookies) || originalCookie
     const upstreamCode = Number(upstream.code)
     const verifyUrl = typeof upstreamData.verifyUrl === 'string' ? upstreamData.verifyUrl : (typeof upstreamData.url === 'string' ? upstreamData.url : '')
     const message = describeUpstreamError(error)
