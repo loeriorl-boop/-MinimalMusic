@@ -291,7 +291,7 @@ public class MainActivity extends Activity {
         TextView previousTrack=label("⏮",16,0xffaaa7a0);
         TextView playPause=label("▶",16,0xffaaa7a0);
         TextView nextTrack=label("⏭",16,0xffaaa7a0);
-        repeatTrackView=label("列表循环",10,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
+        repeatTrackView=label("↻",17,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
         TextView queueTrack=label("☷",17,0xffaaa7a0);
         TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack,queueTrack};
         for(int ti=0;ti<transportItems.length;ti++){
@@ -426,17 +426,19 @@ public class MainActivity extends Activity {
         new android.app.AlertDialog.Builder(this).setTitle("正在播放页皮肤").setSingleChoiceItems(new String[]{"经典主题","封面氛围渐变","智能配色"},current,(d,w)->{
             getSharedPreferences("minimal_settings",MODE_PRIVATE).edit().putInt("playback_skin",w).apply();
             int base=panelColor;
-            if(w==0) {
-                left.setBackgroundColor(base);
-                right.setBackgroundColor(0xfffbfaf7);
-                title.setTextColor(0xff20334b);
-            } else if(w==1) {
-                left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb((Color.red(base)+255)/2,(Color.green(base)+245)/2,(Color.blue(base)+235)/2),base}));
-                right.setBackgroundColor(Color.rgb((Color.red(base)+255)/2,(Color.green(base)+250)/2,(Color.blue(base)+245)/2));
-                title.setTextColor(0xff20334b);
-            } else {
-                applySmartPalette(base);
-                left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{lighten(base,0.38f),darken(base,0.28f)}));
+            if(immersivePlayback){
+                if(w==0) {
+                    left.setBackgroundColor(base);
+                    right.setBackgroundColor(0xfffbfaf7);
+                    title.setTextColor(0xff20334b);
+                    if(artist!=null)artist.setTextColor(0xffc78354);
+                } else if(w==1) {
+                    left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb((Color.red(base)+255)/2,(Color.green(base)+245)/2,(Color.blue(base)+235)/2),base}));
+                    right.setBackgroundColor(Color.rgb((Color.red(base)+255)/2,(Color.green(base)+250)/2,(Color.blue(base)+245)/2));
+                    title.setTextColor(0xff20334b);
+                } else {
+                    applySmartPalette(base);
+                }
             }
             d.dismiss();
         }).setNegativeButton("关闭",null).show();
@@ -1061,8 +1063,13 @@ public class MainActivity extends Activity {
                         row.setBackground(bg(0x00000000,8));
                         ImageView thumb=new ImageView(this);
                         thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                        thumb.setAdjustViewBounds(false);
+                        thumb.setCropToPadding(true);
                         thumb.setBackground(bg(0xffeee9e1,6));
-                        row.addView(thumb,new LinearLayout.LayoutParams(dp(42),dp(42)));
+                        thumb.setClipToOutline(true);
+                        LinearLayout.LayoutParams thumbLp=new LinearLayout.LayoutParams(dp(48),dp(48));
+                        thumbLp.gravity=Gravity.CENTER_VERTICAL;
+                        row.addView(thumb,thumbLp);
                         if(sa.startsWith("http")) loadSmallArtwork(sa,thumb);
                         LinearLayout textCol=new LinearLayout(this);
                         textCol.setOrientation(LinearLayout.VERTICAL);
@@ -1288,9 +1295,10 @@ public class MainActivity extends Activity {
         else repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ONE:repeatMode==Player.REPEAT_MODE_ONE?Player.REPEAT_MODE_ALL:Player.REPEAT_MODE_OFF;
         // Queue progression is controlled by onPlaybackStateChanged; keep ExoPlayer's internal repeat disabled.
         if(player!=null)player.setRepeatMode(Player.REPEAT_MODE_OFF);
-        String modeLabel=repeatMode==Player.REPEAT_MODE_OFF?"顺序播放":repeatMode==Player.REPEAT_MODE_ALL?"列表循环":"单曲循环";
-        if(repeatTrackView!=null){repeatTrackView.setText(modeLabel);repeatTrackView.setContentDescription("当前播放模式："+modeLabel+"，按下切换");}
-        if(playbackState!=null)playbackState.setText("播放模式："+modeLabel);
+        String modeLabel=repeatMode==Player.REPEAT_MODE_OFF?"↻":repeatMode==Player.REPEAT_MODE_ALL?"🔁":"🔂";
+        String spokenMode=repeatMode==Player.REPEAT_MODE_OFF?"循环关闭":repeatMode==Player.REPEAT_MODE_ALL?"列表循环":"单曲循环";
+        if(repeatTrackView!=null){repeatTrackView.setText(modeLabel);repeatTrackView.setContentDescription(spokenMode+"，按下切换");}
+        if(playbackState!=null)playbackState.setText("播放模式："+spokenMode);
     }
     void showSongQueueActions(long id,String name,String singer,String art){
         new android.app.AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"下一首播放","立即播放"},(d,w)->{
@@ -1300,12 +1308,13 @@ public class MainActivity extends Activity {
     }
     void showQueue(){
         if(queueNames.isEmpty()){playbackState.setText("播放队列为空");return;}
-        if(queuePanel!=null){left.removeView(queuePanel);queuePanel=null;return;}
+        if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;return;}
         queuePanel=new FrameLayout(this);
         queuePanel.setBackground(bg(0xfffbfaf7,16));
         queuePanel.setElevation(dp(18));
-        FrameLayout.LayoutParams panelLp=new FrameLayout.LayoutParams(-1,dp(330),Gravity.BOTTOM|Gravity.LEFT);
-        left.addView(queuePanel,panelLp);
+        FrameLayout.LayoutParams panelLp=new FrameLayout.LayoutParams(dp(440),dp(390),Gravity.BOTTOM|Gravity.RIGHT);
+        panelLp.setMargins(0,0,dp(28),dp(28));
+        ((android.view.ViewGroup)getWindow().getDecorView()).addView(queuePanel,panelLp);
         LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(14),dp(12),dp(14),dp(8));
         queuePanel.addView(content,new FrameLayout.LayoutParams(-1,-1));
@@ -1315,7 +1324,7 @@ public class MainActivity extends Activity {
         heading.addView(headingText,new LinearLayout.LayoutParams(0,dp(34),1));
         TextView close=label("收起  ×",12,0xffc78354);close.setGravity(Gravity.CENTER);close.setFocusable(true);close.setClickable(true);
         close.setPadding(dp(8),dp(6),dp(8),dp(6));heading.addView(close,new LinearLayout.LayoutParams(-2,dp(34)));
-        close.setOnClickListener(v->{if(queuePanel!=null){left.removeView(queuePanel);queuePanel=null;}});
+        close.setOnClickListener(v->{if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;}});
         content.addView(heading);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
         LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);
@@ -1335,7 +1344,7 @@ public class MainActivity extends Activity {
             TextView queueArtist=label(queueArtists.get(i),11,0xff99948b);queueArtist.setMaxLines(1);queueArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(queueArtist);
             row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
             applyTvFocus(row,false);
-            row.setOnClickListener(v->{queueIndex=position;playSong(queueIds.get(position),queueNames.get(position),queueArtists.get(position),queueArts.get(position));if(queuePanel!=null){left.removeView(queuePanel);queuePanel=null;}});
+            row.setOnClickListener(v->{queueIndex=position;playSong(queueIds.get(position),queueNames.get(position),queueArtists.get(position),queueArts.get(position));if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;}});
             list.addView(row,new LinearLayout.LayoutParams(-1,-2));
         }
         if(queueIndex>=0)scroll.post(()->{View active=list.getChildAt(Math.min(queueIndex,list.getChildCount()-1));if(active!=null)scroll.smoothScrollTo(0,active.getTop());});
@@ -1857,8 +1866,11 @@ public class MainActivity extends Activity {
                     if(player!=null) player.pause();
                     return true;
                 case KeyEvent.KEYCODE_MENU:
-                case KeyEvent.KEYCODE_SETTINGS:
                 case KeyEvent.KEYCODE_INFO:
+                case KeyEvent.KEYCODE_GUIDE:
+                    showQueue();
+                    return true;
+                case KeyEvent.KEYCODE_SETTINGS:
                     showPlaybackOptions();
                     return true;
             }
