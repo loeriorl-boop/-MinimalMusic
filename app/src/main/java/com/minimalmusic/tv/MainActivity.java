@@ -1698,7 +1698,8 @@ public class MainActivity extends Activity {
                 JSONObject data = response.optJSONObject("data");
                 if (data == null) data = response;
                 String dataUrl = data.optString("dataurl", data.optString("dataUrl", data.optString("qrimg", "")));
-                String qrValue = data.optString("qr", "");
+                String qrValue = data.optString("qr", data.optString("qrCode", ""));
+                String guestCookie = response.optString("guestCookie", "");
                 if (dataUrl.startsWith("data:image")) dataUrl = dataUrl.substring(dataUrl.indexOf(',') + 1);
                 if (dataUrl.startsWith("http://") || dataUrl.startsWith("https://")) {
                     HttpURLConnection connection = (HttpURLConnection)new URL(dataUrl).openConnection();
@@ -1729,6 +1730,7 @@ public class MainActivity extends Activity {
                 securityPoller.scheduleAtFixedRate(() -> {
                     try {
                         JSONObject state = get(base + "/verify/qrcodestatus?qr=" + URLEncoder.encode(qrToken, "UTF-8")
+                            + "&cookie=" + URLEncoder.encode(guestCookie, "UTF-8")
                             + "&timestamp=" + System.currentTimeMillis());
                         JSONObject stateData = state.optJSONObject("data");
                         if (stateData == null) stateData = state;
