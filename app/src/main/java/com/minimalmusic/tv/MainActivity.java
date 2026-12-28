@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     private boolean heartModeEnabled = false;
     private boolean similarRoamEnabled = false;
     private boolean favoriteRequestPending = false;
+    private boolean currentSongFavorited = false;
     private volatile int playbackRequestToken = 0;
     private boolean currentIsPodcast = false;
     private long currentPodcastRadioId = 0;
@@ -2001,10 +2002,25 @@ public class MainActivity extends Activity {
     }
     void loadMoreSimilarRoamSongs(){if(!similarRoamEnabled)return;long seed=currentSongId();if(seed<=0){similarRoamEnabled=false;return;}playbackState.setText("正在继续探索相似歌曲…");fetchSimilarRoamBatch(seed,false);}
     void playSimilarSongs(){startSimilarRoam(true);}
+    void refreshFavoriteState(long songId){
+        if(accountUid<=0||songId<=0)return;
+        io.execute(()->{try{
+            JSONObject response=get(apiBase+"/likelist?uid="+accountUid);
+            JSONArray ids=response.optJSONArray("ids");if(ids==null)ids=response.optJSONArray("data");
+            boolean liked=false;
+            if(ids!=null)for(int i=0;i<ids.length();i++){Object value=ids.opt(i);long found=value instanceof JSONObject?((JSONObject)value).optLong("id"):ids.optLong(i);if(found==songId){liked=true;break;}}
+            final boolean state=liked;
+            runOnUiThread(()->{if(currentSongId==songId){currentSongFavorited=state;if(heartTrackView!=null){heartTrackView.setText(state?"♥":"♡");heartTrackView.setContentDescription(state?"已收藏，点击取消收藏":"未收藏，点击收藏");}}});
+        }catch(Exception ignored){}});
+    }
     void toggleFavoriteCurrentSong(){
-        long id=currentSongId();if(id<=0||favoriteRequestPending){playbackState.setText("请先播放一首歌曲");return;}favoriteRequestPending=true;
-        io.execute(()->{try{JSONObject result=get(apiBase+"/like?id="+id+"&like=true");boolean ok=result.optInt("code",0)==200;runOnUiThread(()->{favoriteRequestPending=false;if(ok){if(heartTrackView!=null){heartTrackView.setText("♡");heartTrackView.setContentDescription("已收藏当前歌曲");}playbackState.setText("已收藏到我喜欢的");}else playbackState.setText("收藏失败："+result.optString("message","网易云未接受请求"));});}
-        catch(Exception e){runOnUiThread(()->{favoriteRequestPending=false;playbackState.setText("收藏失败："+exceptionSummary(e));});}});
+        long id=currentSongId();if(id<=0||favoriteRequestPending){playbackState.setText("请先播放一首歌曲");return;}
+        favoriteRequestPending=true;boolean target=!currentSongFavorited;
+        io.execute(()->{try{
+            JSONObject result=get(apiBase+"/like?id="+id+"&like="+(target?"true":"false"));
+            boolean ok=result.optInt("code",0)==200;
+            runOnUiThread(()->{favoriteRequestPending=false;if(ok){currentSongFavorited=target;if(heartTrackView!=null){heartTrackView.setText(target?"♥":"♡");heartTrackView.setContentDescription(target?"已收藏，点击取消收藏":"未收藏，点击收藏");}playbackState.setText(target?"已收藏到我喜欢的":"已从我喜欢的移除");}else playbackState.setText("收藏操作失败："+result.optString("message","网易云未接受请求"));});
+        }catch(Exception e){runOnUiThread(()->{favoriteRequestPending=false;playbackState.setText("收藏操作失败："+exceptionSummary(e));});}});
     }
     void showCurrentLyrics() {
         long id=queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;
@@ -2252,7 +2268,9 @@ public class MainActivity extends Activity {
         else if(queueIds.isEmpty()){
             queueIds.add(id);queueNames.add(name);queueArtists.add(singer);queueArts.add(artUrl==null?"":artUrl);queueIndex=0;
         }
+        currentSongFavorited=false;
         if(heartTrackView!=null)heartTrackView.setText("♡");
+        refreshFavoriteState(id);
         if(shuffleEnabled) shufflePlayedIds.add(id);
         final int requestToken=++playbackRequestToken;
         playbackState.setText("正在连接歌曲…");
