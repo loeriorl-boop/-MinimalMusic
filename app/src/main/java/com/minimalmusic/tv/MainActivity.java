@@ -360,7 +360,7 @@ public class MainActivity extends Activity {
                 case 7:cycleRepeat();break;
                 case 8:toggleShuffle();break;
                 case 9:startHeartMode();break;
-                case 10:searchPodcasts();break;
+                case 10:loadSubscribedPodcasts();break;
                 case 11:searchMvs();break;
             }
         }).setNegativeButton("关闭",null).show();
@@ -969,6 +969,20 @@ public class MainActivity extends Activity {
                 }catch(Exception e){playbackState.setText("MV 播放器初始化失败");}
             });
         }catch(Exception e){runOnUiThread(()->playbackState.setText("MV 地址暂不可用"));}});
+    }
+    void loadSubscribedPodcasts(){
+        playbackState.setText("正在读取已订阅的播客…");results.removeAllViews();
+        io.execute(()->{try{
+            JSONObject response=get(apiBase+"/dj/sublist?limit=100&offset=0");JSONArray radios=response.optJSONArray("djRadios");
+            if(radios==null){JSONObject data=response.optJSONObject("data");if(data!=null)radios=data.optJSONArray("djRadios");}
+            final JSONArray items=radios;
+            runOnUiThread(()->{results.removeAllViews();
+                TextView search=label("⌕  搜索更多播客",13,0xffc78354);search.setPadding(dp(8),dp(10),dp(8),dp(10));search.setFocusable(true);search.setClickable(true);search.setOnClickListener(v->{if(searchInput!=null){searchInput.setHint("输入播客名称");searchInput.requestFocus();}});results.addView(search,new LinearLayout.LayoutParams(-1,-2));
+                if(items==null||items.length()==0){playbackState.setText("暂时没有已订阅的播客；可以搜索并订阅");return;}
+                for(int i=0;i<items.length();i++){JSONObject radio=items.optJSONObject(i);if(radio==null)continue;long rid=radio.optLong("id");String name=radio.optString("name","播客");JSONObject dj=radio.optJSONObject("dj");String author=dj==null?"":dj.optString("nickname","");String pic=radio.optString("picUrl","");TextView item=label(name+"  ·  "+author,14,0xff20334b);item.setPadding(dp(8),dp(12),dp(8),dp(12));item.setFocusable(true);item.setClickable(true);item.setOnClickListener(v->loadPodcastPrograms(rid,name,pic));results.addView(item,new LinearLayout.LayoutParams(-1,-2));}
+                playbackState.setText("已订阅播客 · "+items.length()+" 个");
+            });
+        }catch(Exception e){runOnUiThread(()->playbackState.setText("读取已订阅播客失败："+exceptionSummary(e)));}});
     }
     void searchPodcasts() {
         String base=apiBase;
@@ -2025,6 +2039,7 @@ public class MainActivity extends Activity {
         if(playbackDuration!=null)playbackDuration.setTextColor(0xff6f7077);
         heartModeEnabled=false;
         if(heartTrackView!=null)heartTrackView.setText("♡");
+        if(similarRoamEnabled){similarRoamEnabled=false;if(similarRoamView!=null)similarRoamView.setText("✧");}
         if(playbackNow!=null) playbackNow.setVisibility(View.GONE);
         if(title!=null) title.setVisibility(View.GONE);
         if(artist!=null) artist.setVisibility(View.GONE);
