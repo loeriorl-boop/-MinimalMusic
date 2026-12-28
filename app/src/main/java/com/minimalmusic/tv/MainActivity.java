@@ -537,10 +537,25 @@ public class MainActivity extends Activity {
         final android.webkit.CookieManager cookieManager=android.webkit.CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
         android.webkit.WebView web=new android.webkit.WebView(this);
+        web.setBackgroundColor(Color.WHITE);
+        web.setLayerType(View.LAYER_TYPE_HARDWARE,null);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setDatabaseEnabled(true);
-        web.getSettings().setUserAgentString("Mozilla/5.0 (Linux; Android 10; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+        web.getSettings().setLoadsImagesAutomatically(true);
+        web.getSettings().setJavaScriptCanOpenWindowsAutomatically(true);
+        web.getSettings().setSupportMultipleWindows(false);
+        web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        web.getSettings().setUserAgentString("Mozilla/5.0 (Linux; Android 7.1.2; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
+        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web,true);
+        TextView webStatus=label("正在加载网易云官网…",12,0xffc78354);
+        webStatus.setPadding(dp(8),dp(5),dp(8),dp(5));
+        web.setWebChromeClient(new android.webkit.WebChromeClient() {
+            @Override public void onProgressChanged(android.webkit.WebView view,int progress) {
+                if(progress<100) webStatus.setText("正在加载网易云官网… "+progress+"%");
+                else webStatus.setText("网页已加载。请点击网页中的“登录”按钮。");
+            }
+        });
         web.setWebViewClient(new android.webkit.WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,String url) { return false; }
             @Override public void onPageFinished(android.webkit.WebView view,String url) {
@@ -548,13 +563,24 @@ public class MainActivity extends Activity {
                 String c1=cookieManager.getCookie("https://music.163.com");
                 String c2=cookieManager.getCookie("https://st.music.163.com");
                 String all=(c1==null?"":c1)+"; "+(c2==null?"":c2);
-                if(all.contains("MUSIC_U=")) status.setText("检测到网易云登录 Cookie。点击窗口下方“完成并导入”保存登录。");
+                if(all.contains("MUSIC_U=")) {
+                    webStatus.setText("已检测到登录凭证。点击下方“完成登录并导入”。");
+                    status.setText("检测到网易云登录 Cookie。");
+                }
+            }
+            @Override public void onReceivedError(android.webkit.WebView view,android.webkit.WebResourceRequest request,android.webkit.WebResourceError error) {
+                if(request.isForMainFrame()) webStatus.setText("网页加载失败："+error.getDescription()+"。可返回后重试。");
+            }
+            @Override public void onReceivedHttpError(android.webkit.WebView view,android.webkit.WebResourceRequest request,android.webkit.WebResourceResponse response) {
+                if(request.isForMainFrame() && response.getStatusCode()>=400) webStatus.setText("网易云网页返回 HTTP "+response.getStatusCode()+"。");
             }
         });
-        web.loadUrl("https://music.163.com/#/login");
         LinearLayout box=new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+        box.setMinimumHeight(dp(420));
+        box.addView(web,new LinearLayout.LayoutParams(-1,dp(480)));
+        box.addView(webStatus,new LinearLayout.LayoutParams(-1,dp(34)));
+        web.loadUrl("https://music.163.com/");
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("网易云官方网页登录")
             .setView(box).setPositiveButton("完成登录并导入",null).setNegativeButton("取消",null).create();
         dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{
@@ -573,7 +599,7 @@ public class MainActivity extends Activity {
             restoreSessionOrLogin();
         }));
         dialog.show();
-        dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.88),(int)(getResources().getDisplayMetrics().heightPixels*0.88));
+        dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.90),(int)(getResources().getDisplayMetrics().heightPixels*0.90));
     }
     String extractCookieValue(String cookies,String name) {
         for(String part:cookies.split(";")) {
@@ -655,9 +681,7 @@ public class MainActivity extends Activity {
                 JSONObject result=get(apiBase+"/captcha/sent?phone="+URLEncoder.encode(phone,"UTF-8")+"&ctcode=86&timestamp="+System.currentTimeMillis());
                 int sendCode = result.optInt("code",0);
                 if(sendCode == -462) {
-                    pendingPhoneCaptchaPhone = phone;
-                    pendingPhoneCaptchaCode = "";
-                    startSecurityVerification(result, apiBase);
+                    runOnUiThread(() -> status.setText("网易云暂时拦截了短信验证码请求（-462），验证码并未发送。已停止自动二维码验证；请稍后重试，或使用已登录账号 Cookie 导入。"));
                     return;
                 }
                 if(sendCode!=200) throw new IOException(result.optString("message",result.optString("msg","验证码发送失败")));
