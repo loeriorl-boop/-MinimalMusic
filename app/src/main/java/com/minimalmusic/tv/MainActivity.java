@@ -1210,7 +1210,7 @@ public class MainActivity extends Activity {
     void cycleRepeat(int direction){
         if(direction>=0) repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ALL:repeatMode==Player.REPEAT_MODE_ALL?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF;
         else repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ONE:repeatMode==Player.REPEAT_MODE_ONE?Player.REPEAT_MODE_ALL:Player.REPEAT_MODE_OFF;
-        if(player!=null)player.setRepeatMode(repeatMode);
+        if(player!=null)player.setRepeatMode(Player.REPEAT_MODE_OFF);
         if(repeatTrackView!=null) repeatTrackView.setText(repeatMode==Player.REPEAT_MODE_OFF?"↻":repeatMode==Player.REPEAT_MODE_ALL?"↻∞":"↻¹");
         if(playbackState!=null)playbackState.setText(repeatMode==Player.REPEAT_MODE_OFF?"循环：关闭":repeatMode==Player.REPEAT_MODE_ALL?"循环：列表":"循环：单曲");
     }
@@ -1812,7 +1812,7 @@ public class MainActivity extends Activity {
                     try {
                         if(player==null) {
                             player=new ExoPlayer.Builder(this).build();
-                            player.setRepeatMode(repeatMode);
+                            player.setRepeatMode(Player.REPEAT_MODE_OFF);
                             player.addListener(new Player.Listener() {
                                 @Override public void onPlaybackStateChanged(int state) {
                                     if(playbackState==null)return;
@@ -1820,9 +1820,13 @@ public class MainActivity extends Activity {
                                     else if(state==Player.STATE_READY) playbackState.setText(player!=null&&player.isPlaying()?"正在播放":"已准备就绪");
                                     else if(state==Player.STATE_ENDED) {
                                         if(playbackState!=null) playbackState.setText("播放结束");
-                                        if(!advancingAfterEnded && queueIds.size()>1) {
+                                        if(!advancingAfterEnded) {
                                             advancingAfterEnded=true;
-                                            if(repeatMode==Player.REPEAT_MODE_ALL || queueIndex<queueIds.size()-1) {
+                                            if(repeatMode==Player.REPEAT_MODE_ONE) {
+                                                player.seekTo(0);
+                                                player.play();
+                                                advancingAfterEnded=false;
+                                            } else if(queueIds.size()>1 && (repeatMode==Player.REPEAT_MODE_ALL || queueIndex<queueIds.size()-1)) {
                                                 playQueueStep(1);
                                             } else {
                                                 advancingAfterEnded=false;
