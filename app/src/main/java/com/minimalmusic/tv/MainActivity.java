@@ -66,6 +66,8 @@ public class MainActivity extends Activity {
     };
     private String qrKey = "";
     private ScheduledExecutorService poller;
+    private ScheduledExecutorService securityPoller;
+    private volatile boolean securityVerificationStarted = false;
     private int panelColor = 0xff596477;
     private boolean immersivePlayback = false;
     private boolean embeddedContentPage = false;
@@ -1675,6 +1677,88 @@ public class MainActivity extends Activity {
             } catch(Exception ignored) { }
         });
     }
+    void startSecurityVerification(JSONObject challenge, String base) {
+        if (securityVerificationStarted) return;
+        JSONObject v = challenge.optJSONObject("verification");
+        if (v == null || v.optString("vid").isEmpty() || v.optString("type").isEmpty()
+                || v.optString("token").isEmpty() || v.optString("evid").isEmpty()
+                || v.optString("sign").isEmpty()) {
+            runOnUiThread(() -> status.setText("网易云要求安全验证，但验证参数不完整。请重新获取二维码后再试。"));
+            return;
+        }
+        securityVerificationStarted = true;
+        io.execute(() -> {
+            try {
+                String endpoint = base + "/verify/getQr?vid=" + URLEncoder.encode(v.optString("vid"), "UTF-8")
+                    + "&type=" + URLEncoder.encode(v.optString("type"), "UTF-8")
+                    + "&token=" + URLEncoder.encode(v.optString("token"), "UTF-8")
+                    + "&evid=" + URLEncoder.encode(v.optString("evid"), "UTF-8")
+                    + "&sign=" + URLEncoder.encode(v.optString("sign"), "UTF-8");
+                JSONObject response = get(endpoint);
+                JSONObject data = response.optJSONObject("data");
+                if (data == null) data = response;
+                String dataUrl = data.optString("dataurl", data.optString("dataUrl", data.optString("qrimg", "")));
+                String qrValue = data.optString("qr", "");
+                if (dataUrl.startsWith("data:image")) dataUrl = dataUrl.substring(dataUrl.indexOf(',') + 1);
+                if (dataUrl.startsWith("http://") || dataUrl.startsWith("https://")) {
+                    HttpURLConnection connection = (HttpURLConnection)new URL(dataUrl).openConnection();
+                    connection.setConnectTimeout(12000); connection.setReadTimeout(12000);
+                    Bitmap bitmap;
+                    try (InputStream in = connection.getInputStream()) { bitmap = BitmapFactory.decodeStream(in); }
+                    finally { connection.disconnect(); }
+                    if (bitmap != null) runOnUiThread(() -> {
+                        qr.setImageBitmap(bitmap);
+                        status.setText("请使用网易云音乐 APP 扫描上方验证二维码，完成后本应用会自动继续登录");
+                        status.setOnClickListener(null);
+                    });
+                } else if (!dataUrl.isEmpty()) {
+                    byte[] bytes = Base64.decode(dataUrl.replaceAll("\\s", ""), Base64.DEFAULT);
+                    Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                    if (bitmap == null) throw new IOException("无法解析验证二维码图片");
+                    runOnUiThread(() -> {
+                        qr.setImageBitmap(bitmap);
+                        status.setText("请使用网易云音乐 APP 扫描上方验证二维码，完成后本应用会自动继续登录");
+                        status.setOnClickListener(null);
+                    });
+                } else {
+                    throw new IOException("网易云验证接口没有返回二维码图片");
+                }
+                if (qrValue.isEmpty()) throw new IOException("网易云验证接口没有返回二维码状态标识");
+                final String qrToken = qrValue;
+                securityPoller = Executors.newSingleThreadScheduledExecutor();
+                securityPoller.scheduleAtFixedRate(() -> {
+                    try {
+                        JSONObject state = get(base + "/verify/qrcodestatus?qr=" + URLEncoder.encode(qrToken, "UTF-8")
+                            + "&timestamp=" + System.currentTimeMillis());
+                        JSONObject stateData = state.optJSONObject("data");
+                        if (stateData == null) stateData = state;
+                        int qrCodeStatus = stateData.optInt("qrCodeStatus", -1);
+                        int detailReason = stateData.optInt("detailReason", 0);
+                        if (qrCodeStatus == 20) {
+                            if (securityPoller != null) securityPoller.shutdown();
+                            securityVerificationStarted = false;
+                            runOnUiThread(() -> status.setText("安全验证已通过，正在继续登录…"));
+                            check(base);
+                        } else if (qrCodeStatus == 21) {
+                            if (securityPoller != null) securityPoller.shutdown();
+                            securityVerificationStarted = false;
+                            runOnUiThread(() -> status.setText("安全验证二维码已失效，请重新获取登录二维码"));
+                        } else if (detailReason == 303) {
+                            if (securityPoller != null) securityPoller.shutdown();
+                            securityVerificationStarted = false;
+                            runOnUiThread(() -> status.setText("验证账号不一致，请使用触发验证的网易云账号扫描"));
+                        } else if (qrCodeStatus == 10) {
+                            runOnUiThread(() -> status.setText("验证二维码已扫描，请在网易云音乐 APP 中确认"));
+                        }
+                    } catch (Exception ignored) { }
+                }, 0, 3, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                securityVerificationStarted = false;
+                String reason = exceptionSummary(e);
+                runOnUiThread(() -> status.setText("无法生成网易云安全验证二维码：" + reason + "。请重新获取登录二维码"));
+            }
+        });
+    }
     void check(String base) {
         try {
             JSONObject j=get(base+"/login/qr/check?key="+URLEncoder.encode(qrKey,"UTF-8")+"&noCookie=true&timestamp="+System.currentTimeMillis());
@@ -1684,8 +1768,7 @@ public class MainActivity extends Activity {
             else if(code==802) msg="已扫码，请在手机确认";
             else if(code==803) msg="登录成功，会话已保存";
             else if(code==800) msg="二维码已过期，请重新获取";
-            else if(code==-462 && j.optString("verifyUrl","").startsWith("https://")) msg="网易云要求安全验证：点击此处完成验证，返回本应用后会继续检查登录状态";
-            else if(code==-462) msg="网易云要求安全验证；请稍后重试，登录检查不会停止";
+            else if(code==-462) msg="网易云要求安全验证，正在生成可用的验证二维码…";
             else msg="登录接口返回异常："+apiError(j);
             if(code==803) {
                 String cookie=j.optString("cookie","");
@@ -1707,27 +1790,11 @@ public class MainActivity extends Activity {
                 }
             }
             final String displayMsg=msg;
-            final String verifyUrl=(code==-462)?j.optString("verifyUrl",""):"";
             if(code!=803) runOnUiThread(() -> {
                 status.setText(displayMsg);
-                if(!verifyUrl.isEmpty() && verifyUrl.startsWith("https://")) {
-                    status.setTextColor(0xffc78354);
-                    status.setOnClickListener(v -> {
-                        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(verifyUrl))); }
-                        catch(Exception openError) {
-                            new android.app.AlertDialog.Builder(this)
-                                .setTitle("网易云安全验证")
-                                .setMessage("无法打开验证页面，请在其他设备浏览器中打开此地址：\\n"+verifyUrl)
-                                .setPositiveButton("复制地址",(dialog,which) -> {
-                                    android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-                                    if(cm!=null) cm.setPrimaryClip(android.content.ClipData.newPlainText("网易云验证地址",verifyUrl));
-                                }).setNegativeButton("关闭",null).show();
-                        }
-                    });
-                } else {
-                    status.setOnClickListener(null);
-                }
+                status.setOnClickListener(null);
             });
+            if(code==-462) startSecurityVerification(j, base);
             // Keep polling after a NetEase -462 challenge. Once the user completes the\n            // official verification page and returns, the next check can finish login.\n            if((code==803 || code==800) && poller!=null) poller.shutdown();
         } catch(Exception e) {
             String reason=exceptionSummary(e);
@@ -1758,7 +1825,7 @@ public class MainActivity extends Activity {
             return new JSONObject(new String(out.toByteArray(),"UTF-8"));
         } finally { c.disconnect(); }
     }
-    @Override protected void onDestroy() { progressHandler.removeCallbacks(progressUpdater); super.onDestroy(); io.shutdownNow(); if(poller!=null)poller.shutdownNow(); if(player!=null)player.release(); }
+    @Override protected void onDestroy() { progressHandler.removeCallbacks(progressUpdater); super.onDestroy(); io.shutdownNow(); if(poller!=null)poller.shutdownNow(); if(securityPoller!=null)securityPoller.shutdownNow(); if(player!=null)player.release(); }
     static class ValueAnimatorCompat {
         static void animate(Context c, View v, int from, int to) {
             android.animation.ValueAnimator a=android.animation.ValueAnimator.ofObject(new android.animation.ArgbEvaluator(),from,to);
