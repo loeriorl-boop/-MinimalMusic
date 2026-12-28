@@ -7,11 +7,11 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.minimalmusic.tv.lora'
+        applicationId 'com.minimalmusic.tv'
         minSdk 23
         targetSdk 28
-        versionCode 16
-        versionName '1.13-Lora'
+        versionCode 17
+        versionName '1.14-Inter'
     }
 
     // Keep both legacy v1 and v2 signatures for Android 7.1 compatibility.
@@ -42,8 +42,8 @@ android {
 
 // Decode the bundled static OFL Playfair Display Regular font into assets before Android packaging.
 def decodePlaybackFont = tasks.register("decodePlaybackFont") {
-    def encodedFont = file("src/main/font-assets/PlayfairDisplay.ttf.b64")
-    def decodedFont = file("src/main/assets/fonts/Lora.ttf")
+    def encodedFont = file("src/main/font-assets/Inter.ttf.b64")
+    def decodedFont = file("src/main/assets/fonts/Inter.ttf")
     inputs.file(encodedFont)
     outputs.file(decodedFont)
     doLast {
