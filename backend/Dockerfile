@@ -7,6 +7,10 @@ WORKDIR /opt/netease-api
 RUN git clone --depth 1 https://github.com/MFC-Creations/NeteaseCloudMusicApi.git .
 RUN pnpm install --frozen-lockfile
 
+# Override the upstream QR checker: its catch block references a block-scoped
+# variable and turns upstream failures into a misleading HTTP 404.
+COPY login_qr_check.js /opt/netease-api/module/login_qr_check.js
+
 ENV PORT=3000
 EXPOSE 3000
 
