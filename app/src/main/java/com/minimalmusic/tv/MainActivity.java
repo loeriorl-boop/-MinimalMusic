@@ -1724,6 +1724,8 @@ public class MainActivity extends Activity {
                     + "&evid=" + URLEncoder.encode(eventId, "UTF-8")
                     + "&sign=" + URLEncoder.encode(verifySign, "UTF-8");
                 JSONObject response = getFollowingRedirects(endpoint);
+                int responseCode = response.optInt("code", 200);
+                if (responseCode != 200) throw new IOException("网易云验证二维码接口拒绝请求："+apiError(response));
                 JSONObject data = response.optJSONObject("data");
                 if (data == null) data = response;
                 String dataUrl = data.optString("dataurl", data.optString("dataUrl", data.optString("qrimg", "")));
@@ -1761,6 +1763,13 @@ public class MainActivity extends Activity {
                         JSONObject state = get(base + "/verify/qrcodestatus?qr=" + URLEncoder.encode(qrToken, "UTF-8")
                             + "&cookie=" + URLEncoder.encode(guestCookie, "UTF-8")
                             + "&timestamp=" + System.currentTimeMillis());
+                        int stateCode = state.optInt("code", 200);
+                        if (stateCode != 200) {
+                            if (securityPoller != null) securityPoller.shutdown();
+                            securityVerificationStarted = false;
+                            runOnUiThread(() -> status.setText("网易云验证状态查询失败："+apiError(state)+"。请勿重复扫码，稍后重试。"));
+                            return;
+                        }
                         JSONObject stateData = state.optJSONObject("data");
                         if (stateData == null) stateData = state;
                         int qrCodeStatus = stateData.optInt("qrCodeStatus", -1);
@@ -1834,7 +1843,11 @@ public class MainActivity extends Activity {
                 status.setText(displayMsg);
                 status.setOnClickListener(null);
             });
-            if(code==-462) startSecurityVerification(j, base);
+            if(code==-462) {
+                startSecurityVerification(j, base);
+                // Do not keep re-triggering the same challenge while its QR session is being created.
+                if (poller != null) poller.shutdown();
+            }
             // Keep polling after a NetEase -462 challenge. Once the user completes the\n            // official verification page and returns, the next check can finish login.\n            if((code==803 || code==800) && poller!=null) poller.shutdown();
         } catch(Exception e) {
             String reason=exceptionSummary(e);
