@@ -417,26 +417,49 @@ public class MainActivity extends Activity {
         panelColor=target;
         if(title!=null) title.setTextColor(0xff20334b);
     }
+    String apiError(JSONObject response) {
+        String message=response.optString("message",response.optString("msg",""));
+        if(message.length()>100) message=message.substring(0,100);
+        int code=response.optInt("code",-1);
+        return "code="+code+(message.isEmpty()?"":"，"+message);
+    }
+    String exceptionSummary(Exception e) {
+        String message=e.getMessage();
+        if(message==null || message.trim().isEmpty()) message=e.getClass().getSimpleName();
+        message=message.replaceAll("[\\r\\n]+"," ").trim();
+        if(message.length()>110) message=message.substring(0,110);
+        return message;
+    }
     void startLogin() {
         String base=serverInput.getText().toString().trim().replaceAll("/+$","");
         if(!base.startsWith("https://")) { status.setText("请填写有效的 HTTPS API 地址"); return; }
         apiBase=base;
         getSharedPreferences("netease_session",MODE_PRIVATE).edit().putString("api_base",base).apply();
-        status.setText("正在获取二维码…");
+        status.setText("正在连接网易云服务并获取二维码…");
         io.execute(() -> {
             try {
                 JSONObject k=get(base+"/login/qr/key?timestamp="+System.currentTimeMillis());
-                qrKey=k.getJSONObject("data").getString("unikey");
+                if(k.optInt("code",200)!=200) throw new IOException("获取二维码密钥失败："+apiError(k));
+                JSONObject keyData=k.optJSONObject("data");
+                qrKey=keyData==null?"":keyData.optString("unikey","");
+                if(qrKey.isEmpty()) throw new IOException("服务器未返回二维码密钥："+apiError(k));
                 JSONObject q=get(base+"/login/qr/create?key="+URLEncoder.encode(qrKey,"UTF-8")+"&qrimg=true");
-                String data=q.getJSONObject("data").optString("qrimg","");
+                if(q.optInt("code",200)!=200) throw new IOException("生成二维码失败："+apiError(q));
+                JSONObject qrData=q.optJSONObject("data");
+                String data=qrData==null?"":qrData.optString("qrimg","");
                 if(data.startsWith("data:image")) data=data.substring(data.indexOf(',')+1);
+                if(data.isEmpty()) throw new IOException("服务器未返回二维码图片："+apiError(q));
                 byte[] bytes=Base64.decode(data,Base64.DEFAULT);
                 Bitmap image=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+                if(image==null) throw new IOException("二维码图片无法解析");
                 runOnUiThread(() -> { qr.setImageBitmap(image); status.setText("请用网易云音乐 APP 扫码"); });
                 if(poller!=null) poller.shutdownNow();
                 poller=Executors.newSingleThreadScheduledExecutor();
                 poller.scheduleAtFixedRate(() -> check(base),3,3,TimeUnit.SECONDS);
-            } catch(Exception e) { runOnUiThread(() -> status.setText("获取二维码失败：检查 API 地址和服务状态")); }
+            } catch(Exception e) {
+                String reason=exceptionSummary(e);
+                runOnUiThread(() -> status.setText("获取二维码失败："+reason));
+            }
         });
     }
     void showPasswordLogin(boolean email) {
@@ -1623,8 +1646,13 @@ public class MainActivity extends Activity {
     void check(String base) {
         try {
             JSONObject j=get(base+"/login/qr/check?key="+URLEncoder.encode(qrKey,"UTF-8")+"&timestamp="+System.currentTimeMillis());
-            int code=j.optInt("code",0);
-            String msg=code==801?"等待扫码…":code==802?"已扫码，请在手机确认":code==803?"登录成功，会话已保存":code==800?"二维码已过期，请重新获取":"连接中…";
+            int code=j.optInt("code",-1);
+            String msg;
+            if(code==801) msg="等待扫码…";
+            else if(code==802) msg="已扫码，请在手机确认";
+            else if(code==803) msg="登录成功，会话已保存";
+            else if(code==800) msg="二维码已过期，请重新获取";
+            else msg="登录接口返回异常："+apiError(j);
             if(code==803) {
                 String cookie=j.optString("cookie","");
                 if(cookie.length()>0) {
@@ -1646,12 +1674,15 @@ public class MainActivity extends Activity {
             }
             final String displayMsg=msg;
             if(code!=803) runOnUiThread(() -> status.setText(displayMsg));
-            if(code==803 || code==800) poller.shutdown();
-        } catch(Exception e) { runOnUiThread(() -> status.setText("检查登录状态失败")); }
+            if((code==803 || code==800) && poller!=null) poller.shutdown();
+        } catch(Exception e) {
+            String reason=exceptionSummary(e);
+            runOnUiThread(() -> status.setText("连接服务失败，正在重试："+reason));
+        }
     }
     JSONObject get(String address) throws Exception {
         HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
-        c.setConnectTimeout(5000); c.setReadTimeout(8000); c.setRequestMethod("GET");
+        c.setConnectTimeout(15000); c.setReadTimeout(20000); c.setRequestMethod("GET");
         String savedCookie=getSharedPreferences("netease_session",MODE_PRIVATE).getString("cookie","");
         if(savedCookie.length()>0) c.setRequestProperty("Cookie",savedCookie);
         int code=c.getResponseCode();
