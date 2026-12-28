@@ -296,9 +296,11 @@ public class MainActivity extends Activity {
         TextView nextTrack=label("⏭",16,0xffaaa7a0);
         repeatTrackView=label("↻",17,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
         heartTrackView=label("♡",17,0xffaaa7a0);
-        heartTrackView.setVisibility(View.GONE);
+        heartTrackView.setContentDescription("收藏当前歌曲");
+        similarRoamView=label("✧",17,0xffaaa7a0);
+        similarRoamView.setContentDescription("开始相似歌曲漫游");
         TextView queueTrack=label("☷",17,0xffaaa7a0);
-        TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack,queueTrack};
+        TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack,heartTrackView,similarRoamView,queueTrack};
         for(int ti=0;ti<transportItems.length;ti++){
             TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);
             control.setFocusable(true);control.setClickable(true);
@@ -315,8 +317,8 @@ public class MainActivity extends Activity {
         nextTrack.setOnClickListener(v->playQueueStep(1));
         updatePlaybackModeControl();
         repeatTrack.setOnClickListener(v->cycleRepeat());
-        heartTrackView.setContentDescription("网易云心动模式");
-        heartTrackView.setOnClickListener(v->startHeartMode());
+        heartTrackView.setOnClickListener(v->toggleFavoriteCurrentSong());
+        similarRoamView.setOnClickListener(v->handleSimilarRoamButton());
         queueTrack.setContentDescription("当前播放列表");
         queueTrack.setOnClickListener(v->showQueue());
         playbackStereo=label("STEREO",12,0xff6f7077);
@@ -1347,9 +1349,9 @@ public class MainActivity extends Activity {
         playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));
     }
     void updatePlaybackModeControl(){
-        String[] icons={"▶","🔁","🔂","🔀","♥","✧"};
-        String[] descriptions={"顺序播放","列表循环","单曲循环","当前列表随机播放","网易云心动模式","相似歌曲漫游"};
-        int mode=Math.max(0,Math.min(5,playbackModeIndex));
+        String[] icons={"▶","🔁","🔂","🔀","♥"};
+        String[] descriptions={"顺序播放","列表循环","单曲循环","当前列表随机播放","网易云心动模式"};
+        int mode=Math.max(0,Math.min(4,playbackModeIndex));
         if(repeatTrackView!=null){
             repeatTrackView.setText(icons[mode]);
             repeatTrackView.setContentDescription("播放模式："+descriptions[mode]+"；按下切换");
@@ -1358,20 +1360,14 @@ public class MainActivity extends Activity {
     }
     void cycleRepeat(){cycleRepeat(1);}
     void cycleRepeat(int direction){
-        int next=(playbackModeIndex+(direction>=0?1:5))%6;
+        int next=(playbackModeIndex+(direction>=0?1:4))%5;
         if(heartModeEnabled && next!=4){
             heartModeEnabled=false;
             if(heartTrackView!=null)heartTrackView.setText("♡");
         }
-        if(similarRoamEnabled && next!=5)similarRoamEnabled=false;
         playbackModeIndex=next;
         if(next==4){
             if(!heartModeEnabled)startHeartMode();
-            else updatePlaybackModeControl();
-            return;
-        }
-        if(next==5){
-            if(!similarRoamEnabled)startSimilarRoam();
             else updatePlaybackModeControl();
             return;
         }
