@@ -1679,7 +1679,7 @@ public class MainActivity extends Activity {
     }
     void check(String base) {
         try {
-            JSONObject j=get(base+"/login/qr/check?key="+URLEncoder.encode(qrKey,"UTF-8")+"&timestamp="+System.currentTimeMillis());
+            JSONObject j=get(base+"/login/qr/check?key="+URLEncoder.encode(qrKey,"UTF-8")+"&noCookie=true&timestamp="+System.currentTimeMillis());
             int code=j.optInt("code",-1);
             String msg;
             if(code==801) msg="等待扫码…";
