@@ -1723,7 +1723,8 @@ public class MainActivity extends Activity {
                     + "&type=" + URLEncoder.encode(verifyType, "UTF-8")
                     + "&token=" + URLEncoder.encode(verifyToken, "UTF-8")
                     + "&evid=" + URLEncoder.encode(eventId, "UTF-8")
-                    + "&sign=" + URLEncoder.encode(verifySign, "UTF-8");
+                    + "&sign=" + URLEncoder.encode(verifySign, "UTF-8")
+                    + "&cookie=" + URLEncoder.encode(challengeCookie, "UTF-8");
                 JSONObject response = getFollowingRedirects(endpoint);
                 int responseCode = response.optInt("code", 200);
                 if (responseCode != 200) throw new IOException("网易云验证二维码接口拒绝请求："+apiError(response));
