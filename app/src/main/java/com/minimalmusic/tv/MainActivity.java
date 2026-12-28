@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
     private FrameLayout left, coverFrame, queuePanel;
     private android.graphics.drawable.Drawable homeLeftBackground, homeRightBackground;
     private boolean heartModeEnabled = false;
+    private boolean similarRoamEnabled = false;
     private ImageView cover, qr;
     private TextView status, title, artist, albumInfo, playlistHeading, playbackNow, homeHeading, repeatTrackView, heartTrackView;
     private String currentLibraryLabel="我的歌单", currentLibraryEndpoint="/user/playlist", currentPlaylistName="";
@@ -48,7 +49,7 @@ public class MainActivity extends Activity {
     private long currentSongId = -1;
     private final java.util.ArrayList<Runnable> embeddedBackStack = new java.util.ArrayList<>();
     private int repeatMode = Player.REPEAT_MODE_ALL;
-    private int playbackModeIndex = 1; // 0 顺序，1 列表循环，2 单曲循环，3 随机，4 网易云心动
+    private int playbackModeIndex = 1; // 0 顺序，1 列表循环，2 单曲循环，3 随机，4 心动，5 相似漫游
     private boolean shuffleEnabled = false;
     private final java.util.HashSet<Long> shufflePlayedIds = new java.util.HashSet<>();
     private long currentArtistId=0, currentAlbumId=0;
@@ -1346,9 +1347,9 @@ public class MainActivity extends Activity {
         playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));
     }
     void updatePlaybackModeControl(){
-        String[] icons={"▶","🔁","🔂","🔀","♥"};
-        String[] descriptions={"顺序播放","列表循环","单曲循环","当前列表随机播放","网易云心动模式"};
-        int mode=Math.max(0,Math.min(4,playbackModeIndex));
+        String[] icons={"▶","🔁","🔂","🔀","♥","✧"};
+        String[] descriptions={"顺序播放","列表循环","单曲循环","当前列表随机播放","网易云心动模式","相似歌曲漫游"};
+        int mode=Math.max(0,Math.min(5,playbackModeIndex));
         if(repeatTrackView!=null){
             repeatTrackView.setText(icons[mode]);
             repeatTrackView.setContentDescription("播放模式："+descriptions[mode]+"；按下切换");
@@ -1357,14 +1358,20 @@ public class MainActivity extends Activity {
     }
     void cycleRepeat(){cycleRepeat(1);}
     void cycleRepeat(int direction){
-        int next=(playbackModeIndex+(direction>=0?1:4))%5;
+        int next=(playbackModeIndex+(direction>=0?1:5))%6;
         if(heartModeEnabled && next!=4){
             heartModeEnabled=false;
             if(heartTrackView!=null)heartTrackView.setText("♡");
         }
+        if(similarRoamEnabled && next!=5)similarRoamEnabled=false;
         playbackModeIndex=next;
         if(next==4){
             if(!heartModeEnabled)startHeartMode();
+            else updatePlaybackModeControl();
+            return;
+        }
+        if(next==5){
+            if(!similarRoamEnabled)startSimilarRoam();
             else updatePlaybackModeControl();
             return;
         }
@@ -1824,18 +1831,42 @@ public class MainActivity extends Activity {
             }catch(Exception e){runOnUiThread(()->{heartModeEnabled=false;if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("心动推荐暂时中断");});}
         });
     }
-    void playSimilarSongs(){
-        long id=currentSongId();if(id<=0){playbackState.setText("请先播放一首歌曲");return;}
+    void startSimilarRoam(){
+        long seed=currentSongId();
+        if(seed<=0){playbackModeIndex=0;updatePlaybackModeControl();playbackState.setText("请先播放一首歌曲，再开始相似歌曲漫游");return;}
+        similarRoamEnabled=true;
+        heartModeEnabled=false;
+        shuffleEnabled=false;
+        repeatMode=Player.REPEAT_MODE_OFF;
+        if(player!=null)player.setRepeatMode(Player.REPEAT_MODE_OFF);
+        updatePlaybackModeControl();
         playbackState.setText("正在寻找相似歌曲…");
+        fetchSimilarRoamBatch(seed,true);
+    }
+    void fetchSimilarRoamBatch(long seed,boolean firstBatch){
         io.execute(()->{try{
-            JSONObject response=get(apiBase+"/simi/song?id="+id+"&limit=30");
+            JSONObject response=get(apiBase+"/simi/song?id="+seed+"&limit=30");
             JSONArray songs=response.optJSONArray("songs");
             if(songs==null||songs.length()==0)throw new Exception("no similar songs");
             runOnUiThread(()->{
+                if(!similarRoamEnabled)return;
                 setSearchQueue(songs,0);
-                playbackState.setText("已载入 "+songs.length()+" 首相似歌曲");
+                playbackState.setText(firstBatch?"相似歌曲漫游已开始":"漫游已为你接上下一组相似歌曲");
             });
-        }catch(Exception e){runOnUiThread(()->playbackState.setText("暂无相似歌曲或接口暂不可用"));}});
+        }catch(Exception e){runOnUiThread(()->{
+            similarRoamEnabled=false;playbackModeIndex=0;updatePlaybackModeControl();
+            playbackState.setText("相似歌曲漫游暂不可用："+exceptionSummary(e));
+        });}});
+    }
+    void loadMoreSimilarRoamSongs(){
+        if(!similarRoamEnabled)return;
+        long seed=currentSongId();
+        if(seed<=0){similarRoamEnabled=false;return;}
+        playbackState.setText("正在继续探索相似歌曲…");
+        fetchSimilarRoamBatch(seed,false);
+    }
+    void playSimilarSongs(){
+        startSimilarRoam();
     }
     void showCurrentLyrics() {
         long id=queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;
@@ -2122,6 +2153,9 @@ public class MainActivity extends Activity {
                                                 advancingAfterEnded=false;
                                             } else if(queueIndex<queueIds.size()-1) {
                                                 playQueueStep(1);
+                                            } else if(similarRoamEnabled) {
+                                                advancingAfterEnded=false;
+                                                loadMoreSimilarRoamSongs();
                                             } else if(heartModeEnabled) {
                                                 advancingAfterEnded=false;
                                                 loadMoreHeartModeSongs();
