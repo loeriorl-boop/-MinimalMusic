@@ -1071,6 +1071,9 @@ public class MainActivity extends Activity {
                     JSONArray ids=response.optJSONArray("ids");
                     if(ids==null) ids=response.optJSONArray("data");
                     if(ids!=null && ids.length()>0) {
+                        java.util.ArrayList<Long> fetchedOrder=new java.util.ArrayList<>();
+                        for(int oi=0;oi<ids.length();oi++){Object value=ids.opt(oi);long sid=value instanceof JSONObject?((JSONObject)value).optLong("id"):ids.optLong(oi);if(sid>0)fetchedOrder.add(sid);}
+                        synchronized(likedSongOrder){if(likedSongOrder.isEmpty())likedSongOrder.addAll(fetchedOrder);else{java.util.ArrayList<Long> stable=new java.util.ArrayList<>();for(Long saved:likedSongOrder)if(fetchedOrder.contains(saved))stable.add(saved);for(Long fresh:fetchedOrder)if(!stable.contains(fresh))stable.add(fresh);likedSongOrder.clear();likedSongOrder.addAll(stable);JSONArray sortedIds=new JSONArray();for(Long sid:stable)sortedIds.put(sid);ids=sortedIds;}}
                         StringBuilder joined=new StringBuilder();
                         for(int i=0;i<ids.length();i++) {
                             Object value=ids.opt(i);
@@ -2132,6 +2135,7 @@ public class MainActivity extends Activity {
     void playSong(long id,String name,String singer,String artUrl) {
         if(id<=0) return;
         currentSongId=id;
+        if(heartTrackView!=null)heartTrackView.setText("♡");
         if(shuffleEnabled) shufflePlayedIds.add(id);
         playbackState.setText("正在连接歌曲…");
         title.setText(name);
