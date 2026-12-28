@@ -28,7 +28,7 @@ module.exports = async (query, request) => {
     const upstream = error && error.body ? error.body : {}
     const upstreamData = upstream.data && typeof upstream.data === 'object' ? upstream.data : {}
     const upstreamCode = Number(upstream.code)
-    const verifyUrl = typeof upstreamData.verifyUrl === 'string' ? upstreamData.verifyUrl : ''
+    const verifyUrl = typeof upstreamData.verifyUrl === 'string' ? upstreamData.verifyUrl : (typeof upstreamData.url === 'string' ? upstreamData.url : '')
     const message = describeUpstreamError(error)
     console.error('[QR_LOGIN_CHECK_UPSTREAM_ERROR]', {
       status: error && error.status,
