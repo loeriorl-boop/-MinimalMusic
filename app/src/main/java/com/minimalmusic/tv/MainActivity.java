@@ -1684,6 +1684,7 @@ public class MainActivity extends Activity {
             else if(code==802) msg="已扫码，请在手机确认";
             else if(code==803) msg="登录成功，会话已保存";
             else if(code==800) msg="二维码已过期，请重新获取";
+            else if(code==-462 && j.optString("verifyUrl","").startsWith("https://")) msg="网易云要求安全验证，点击此处打开验证页面";
             else msg="登录接口返回异常："+apiError(j);
             if(code==803) {
                 String cookie=j.optString("cookie","");
@@ -1705,8 +1706,28 @@ public class MainActivity extends Activity {
                 }
             }
             final String displayMsg=msg;
-            if(code!=803) runOnUiThread(() -> status.setText(displayMsg));
-            if((code==803 || code==800) && poller!=null) poller.shutdown();
+            final String verifyUrl=(code==-462)?j.optString("verifyUrl",""):"";
+            if(code!=803) runOnUiThread(() -> {
+                status.setText(displayMsg);
+                if(!verifyUrl.isEmpty() && verifyUrl.startsWith("https://")) {
+                    status.setTextColor(0xffc78354);
+                    status.setOnClickListener(v -> {
+                        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(verifyUrl))); }
+                        catch(Exception openError) {
+                            new android.app.AlertDialog.Builder(this)
+                                .setTitle("网易云安全验证")
+                                .setMessage("无法打开验证页面，请在其他设备浏览器中打开此地址：\\n"+verifyUrl)
+                                .setPositiveButton("复制地址",(dialog,which) -> {
+                                    android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                                    if(cm!=null) cm.setPrimaryClip(android.content.ClipData.newPlainText("网易云验证地址",verifyUrl));
+                                }).setNegativeButton("关闭",null).show();
+                        }
+                    });
+                } else {
+                    status.setOnClickListener(null);
+                }
+            });
+            if((code==803 || code==800 || code==-462) && poller!=null) poller.shutdown();
         } catch(Exception e) {
             String reason=exceptionSummary(e);
             runOnUiThread(() -> status.setText("连接服务失败，正在重试："+reason));
