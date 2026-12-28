@@ -8,6 +8,12 @@ module.exports = async (query, request) => {
   const guest = await registerAnonymous(query, request)
   // Axios Set-Cookie values include attributes (Path, Expires, SameSite).
   // Only send cookie name/value pairs back as a Cookie request header.
+  if (!guest || !guest.body || Number(guest.body.code) !== 200) {
+    const upstreamCode = guest && guest.body ? guest.body.code : 'unknown'
+    const upstreamMessage = guest && guest.body ? (guest.body.msg || guest.body.message || '') : ''
+    console.error('[VERIFY_GUEST_SESSION_FAILED]', { code: upstreamCode, message: String(upstreamMessage).slice(0, 180) })
+    return { status: 200, body: { code: Number(upstreamCode) || 502, msg: 'NetEase guest session registration failed: ' + String(upstreamMessage).slice(0, 120) } }
+  }
   const guestCookie = Array.isArray(guest.cookie)
     ? guest.cookie.map((item) => String(item).split(';', 1)[0].trim()).filter((item) => item.includes('=')).join('; ')
     : ''
@@ -23,7 +29,16 @@ module.exports = async (query, request) => {
     size: 240,
   }
   const options = createOption({ ...query, cookie: guestCookie }, 'weapi')
-  const result = await request('/api/frontrisk/verify/getqrcode', data, options)
+  let result
+  try {
+    result = await request('/api/frontrisk/verify/getqrcode', data, options)
+  } catch (error) {
+    const body = error && error.body ? error.body : {}
+    const code = Number(body.code || error.status || 502)
+    const message = String(body.msg || body.message || error.message || 'Unknown NetEase verification error').slice(0, 180)
+    console.error('[VERIFY_GET_QR_UPSTREAM_FAILED]', { code, message, hasGuestCookie: !!guestCookie })
+    return { status: 200, body: { code, msg: message, requiresVerification: true } }
+  }
   const qrCode = result.body && result.body.data && result.body.data.qrCode
   if (!qrCode) throw { status: 502, body: { code: 502, msg: 'NetEase verification response did not include qrCode' } }
 
