@@ -46,6 +46,13 @@ module.exports = async (query, request) => {
           message: message || '请完成网易云安全验证',
           requiresVerification: true,
           verifyUrl,
+          verification: {
+            vid: upstreamData.verifyId || upstreamData.vid || '',
+            type: upstreamData.verifyType || '',
+            token: upstreamData.verifyToken || '',
+            evid: upstreamData.params && upstreamData.params.event_id ? upstreamData.params.event_id : '',
+            sign: upstreamData.params && upstreamData.params.sign ? upstreamData.params.sign : '',
+          },
         },
         cookie: [],
       }
