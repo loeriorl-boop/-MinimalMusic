@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
     private View playbackSpacer, playbackTopSpacer, playbackBottomSpacer, playbackMetadataSpacer;
     private FrameLayout left, coverFrame;
     private ImageView cover, qr;
-    private TextView status, title, artist, albumInfo, playlistHeading, playbackNow, homeHeading;
+    private TextView status, title, artist, albumInfo, playlistHeading, playbackNow, homeHeading, repeatTrackView;
     private String currentLibraryLabel="我的歌单", currentLibraryEndpoint="/user/playlist", currentPlaylistName="";
     private long currentPlaylistId=0;
     private EditText serverInput, searchInput;
@@ -154,7 +154,7 @@ public class MainActivity extends Activity {
         right.setPadding(dp(34),dp(24),dp(30),dp(20));
         right.setBackgroundColor(0xfffbfaf7);
         root.addView(right,new LinearLayout.LayoutParams(0,-1,64));
-        TextView settingsEntry=label("●  设置",13,0xffc78354); settingsEntry.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL); settingsEntry.setPadding(dp(8),dp(4),dp(8),dp(4)); settingsEntry.setFocusable(true); settingsEntry.setOnClickListener(v->showSettings()); right.addView(settingsEntry,new LinearLayout.LayoutParams(-1,dp(34)));
+        TextView settingsEntry=label("⚙  Setting",13,0xffc78354); settingsEntry.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL); settingsEntry.setPadding(dp(8),dp(4),dp(8),dp(4)); settingsEntry.setFocusable(true); settingsEntry.setOnClickListener(v->showSettings()); right.addView(settingsEntry,new LinearLayout.LayoutParams(-1,dp(34)));
 
         playbackTopSpacer=new View(this);playbackTopSpacer.setVisibility(View.VISIBLE);
         right.addView(playbackTopSpacer,new LinearLayout.LayoutParams(1,0,1));
@@ -164,7 +164,7 @@ public class MainActivity extends Activity {
         right.addView(playbackNow);
         playbackMetadataSpacer=new View(this);
         right.addView(playbackMetadataSpacer,new LinearLayout.LayoutParams(1,0,1));
-        title=label("等待登录",40,0xff142d46);
+        title=label("等待登录",30,0xff142d46);
         Typeface displaySerif;
         try {
             displaySerif=Typeface.createFromAsset(getAssets(),"fonts/Inter.ttf");
@@ -178,8 +178,8 @@ public class MainActivity extends Activity {
         title.setLetterSpacing(0f);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.topMargin=dp(12); right.addView(title,p);
-        artist=label("MinimalMusic",20,0xffc78354);
-        artist.setTypeface(displaySerif,Typeface.NORMAL);
+        artist=label("MinimalMusic",15,0xffc78354);
+        artist.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
         artist.setTextColor(0xffc78354);
         artist.setIncludeFontPadding(false);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);right.addView(artist,p);
@@ -287,7 +287,7 @@ public class MainActivity extends Activity {
         TextView previousTrack=label("⏮",16,0xffaaa7a0);
         TextView playPause=label("▶",16,0xffaaa7a0);
         TextView nextTrack=label("⏭",16,0xffaaa7a0);
-        TextView repeatTrack=label("↻",17,0xffaaa7a0);
+        repeatTrackView=label("↻",17,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
         TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack};
         for(int ti=0;ti<transportItems.length;ti++){
             TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);
@@ -410,7 +410,7 @@ public class MainActivity extends Activity {
             else if(w==1)showAudioRoutes();
             else if(w==2)new android.app.AlertDialog.Builder(this).setTitle("账号与登录").setMessage(accountUid>0?"网易云账号已登录，UID："+accountUid:"尚未登录").setPositiveButton("关闭",null).show();
             else if(w==3)new android.app.AlertDialog.Builder(this).setTitle("缓存与存储").setMessage("播放缓存由系统播放器管理；本应用不扫描本地音乐文件。").setPositiveButton("知道了",null).show();
-            else new android.app.AlertDialog.Builder(this).setTitle("关于 MinimalMusic").setMessage("MinimalMusic TV · Inter").setPositiveButton("关闭",null).show();
+            else new android.app.AlertDialog.Builder(this).setTitle("关于").setMessage("Pure by Logical.\nVersion "+BuildConfig.VERSION_NAME).setPositiveButton("关闭",null).show();
         }).setNegativeButton("关闭",null).show();
     }
     void showSkinSettings(){
@@ -465,8 +465,9 @@ public class MainActivity extends Activity {
     }
     void applySmartPalette(int color) {
         if(right==null || title==null)return;
-        int soft=lighten(color,0.78f);
-        right.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{soft,lighten(color,0.90f)}));
+        int soft=lighten(color,0.48f);
+        int deep=lighten(color,0.68f);
+        right.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{soft,deep}));
         double luminance=(0.299*Color.red(soft)+0.587*Color.green(soft)+0.114*Color.blue(soft));
         title.setTextColor(luminance>145?0xff20334b:0xfff7f3ed);
         artist.setTextColor(0xffc78354);
@@ -970,7 +971,17 @@ public class MainActivity extends Activity {
                             long songId=value instanceof JSONObject?((JSONObject)value).optLong("id"):ids.optLong(i);
                             if(songId>0){if(joined.length()>0)joined.append(",");joined.append(songId);}
                         }
-                        if(joined.length()>0) response=get(apiBase+"/song/detail?ids="+joined);
+                        if(joined.length()>0) {
+                            JSONObject details=get(apiBase+"/song/detail?ids="+joined);
+                            JSONArray detailSongs=details.optJSONArray("songs");
+                            if(detailSongs!=null) {
+                                java.util.HashMap<Long,JSONObject> byId=new java.util.HashMap<>();
+                                for(int j=0;j<detailSongs.length();j++){JSONObject song=detailSongs.optJSONObject(j);if(song!=null)byId.put(song.optLong("id"),song);}
+                                JSONArray ordered=new JSONArray();
+                                for(int j=0;j<ids.length();j++){Object value=ids.opt(j);long songId=value instanceof JSONObject?((JSONObject)value).optLong("id"):ids.optLong(j);JSONObject song=byId.get(songId);if(song!=null)ordered.put(song);}
+                                JSONObject orderedResponse=new JSONObject();orderedResponse.put("songs",ordered);response=orderedResponse;
+                            } else response=details;
+                        }
                     }
                 }
                 JSONArray array=null;
@@ -986,6 +997,19 @@ public class MainActivity extends Activity {
                 }
                 final JSONArray items=array;
                 runOnUiThread(() -> {
+                    if(endpoint.equals("/likelist")) {
+                        queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIndex=0;
+                        if(items!=null) for(int qi=0;qi<items.length();qi++) {
+                            JSONObject song=items.optJSONObject(qi);if(song==null)continue;
+                            long qid=song.optLong("id");if(qid<=0)continue;
+                            String qname=song.optString("name","未知歌曲"),qsinger="";
+                            JSONArray qar=song.optJSONArray("ar");if(qar==null)qar=song.optJSONArray("artists");
+                            if(qar!=null)for(int qj=0;qj<qar.length();qj++){JSONObject qa=qar.optJSONObject(qj);if(qa!=null){if(!qsinger.isEmpty())qsinger+=" / ";qsinger+=qa.optString("name","");}}
+                            JSONObject qal=song.optJSONObject("al");if(qal==null)qal=song.optJSONObject("album");
+                            String qart=qal==null?"":qal.optString("picUrl",qal.optString("blurPicUrl",""));
+                            queueIds.add(qid);queueNames.add(qname);queueArtists.add(qsinger);queueArts.add(qart);
+                        }
+                    }
                     results.removeAllViews();
                     if(items==null || items.length()==0) { playbackState.setText(label+"暂无内容或接口暂不可用"); return; }
                     for(int i=0;i<items.length();i++) {
@@ -1027,7 +1051,7 @@ public class MainActivity extends Activity {
                         row.setOnClickListener(v -> {
                             if(sid<=0){playbackState.setText("此项目暂不能打开");return;}
                             if(endpoint.equals("/recommend/resource") || endpoint.equals("/user/playlist") || endpoint.equals("/toplist")) loadPlaylist(sid,sn);
-                            else playSong(sid,sn,ss,sa);
+                            else { if(endpoint.equals("/likelist")) queueIndex=queueIds.indexOf(sid); playSong(sid,sn,ss,sa); }
                         });
                         row.setOnKeyListener((v,keyCode,event)->{
                             if(event.getAction()==KeyEvent.ACTION_UP && (keyCode==KeyEvent.KEYCODE_DPAD_CENTER || keyCode==KeyEvent.KEYCODE_ENTER || keyCode==KeyEvent.KEYCODE_NUMPAD_ENTER)){
@@ -1173,7 +1197,8 @@ public class MainActivity extends Activity {
     void cycleRepeat(int direction){
         if(direction>=0) repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ALL:repeatMode==Player.REPEAT_MODE_ALL?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF;
         else repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ONE:repeatMode==Player.REPEAT_MODE_ONE?Player.REPEAT_MODE_ALL:Player.REPEAT_MODE_OFF;
-        if(player!=null)player.setRepeatMode(Player.REPEAT_MODE_OFF);
+        if(player!=null)player.setRepeatMode(repeatMode);
+        if(repeatTrackView!=null) repeatTrackView.setText(repeatMode==Player.REPEAT_MODE_OFF?"↻":repeatMode==Player.REPEAT_MODE_ALL?"↻∞":"↻¹");
         if(playbackState!=null)playbackState.setText(repeatMode==Player.REPEAT_MODE_OFF?"循环：关闭":repeatMode==Player.REPEAT_MODE_ALL?"循环：列表":"循环：单曲");
     }
     void showSongQueueActions(long id,String name,String singer,String art){
