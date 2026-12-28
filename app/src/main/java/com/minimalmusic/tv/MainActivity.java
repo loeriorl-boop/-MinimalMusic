@@ -1199,18 +1199,18 @@ public class MainActivity extends Activity {
                 }
                 final JSONArray items=array;
                 runOnUiThread(() -> {
-                    if(endpoint.equals("/likelist")) {
-                        queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIndex=0;
-                        if(items!=null) for(int qi=0;qi<items.length();qi++) {
-                            JSONObject song=items.optJSONObject(qi);if(song==null)continue;
-                            long qid=song.optLong("id");if(qid<=0)continue;
-                            String qname=song.optString("name","未知歌曲"),qsinger="";
-                            JSONArray qar=song.optJSONArray("ar");if(qar==null)qar=song.optJSONArray("artists");
-                            if(qar!=null)for(int qj=0;qj<qar.length();qj++){JSONObject qa=qar.optJSONObject(qj);if(qa!=null){if(!qsinger.isEmpty())qsinger+=" / ";qsinger+=qa.optString("name","");}}
-                            JSONObject qal=song.optJSONObject("al");if(qal==null)qal=song.optJSONObject("album");
-                            String qart=qal==null?"":qal.optString("picUrl",qal.optString("blurPicUrl",""));
-                            queueIds.add(qid);queueNames.add(qname);queueArtists.add(qsinger);queueArts.add(qart);
-                        }
+                    podcastQueueActive=false;currentIsPodcast=false;queuePodcastProgramIds.clear();
+                    queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIndex=0;shufflePlayedIds.clear();
+                    if(items!=null) for(int qi=0;qi<items.length();qi++) {
+                        JSONObject song=items.optJSONObject(qi);if(song==null)continue;
+                        JSONObject nested=song.optJSONObject("song");if(nested!=null)song=nested;
+                        long qid=song.optLong("id",song.optLong("resourceId",0));if(qid<=0)continue;
+                        String qname=song.optString("name",song.optString("title","未命名歌曲")),qsinger="";
+                        JSONArray qar=song.optJSONArray("ar");if(qar==null)qar=song.optJSONArray("artists");
+                        if(qar!=null)for(int qj=0;qj<qar.length();qj++){JSONObject qa=qar.optJSONObject(qj);if(qa!=null){if(!qsinger.isEmpty())qsinger+=" / ";qsinger+=qa.optString("name","");}}
+                        JSONObject qal=song.optJSONObject("al");if(qal==null)qal=song.optJSONObject("album");
+                        String qart=qal==null?song.optString("picUrl",song.optString("coverImgUrl","")):qal.optString("picUrl",qal.optString("blurPicUrl",""));
+                        queueIds.add(qid);queueNames.add(qname);queueArtists.add(qsinger);queueArts.add(qart);
                     }
                     results.removeAllViews();
                     if(items==null || items.length()==0) { playbackState.setText(label+"暂无内容或接口暂不可用"); return; }
@@ -1263,7 +1263,7 @@ public class MainActivity extends Activity {
                         row.setOnClickListener(v -> {
                             if(sid<=0){playbackState.setText("此项目暂不能打开");return;}
                             if(endpoint.equals("/recommend/resource") || endpoint.equals("/user/playlist") || endpoint.equals("/toplist")) loadPlaylist(sid,sn);
-                            else { if(endpoint.equals("/likelist")) queueIndex=queueIds.indexOf(sid); playSong(sid,sn,ss,sa); }
+                            else { int selected=queueIds.indexOf(sid);if(selected>=0)queueIndex=selected;playSong(sid,sn,ss,sa); }
                         });
                         row.setOnKeyListener((v,keyCode,event)->{
                             if(event.getAction()==KeyEvent.ACTION_UP && (keyCode==KeyEvent.KEYCODE_DPAD_CENTER || keyCode==KeyEvent.KEYCODE_ENTER || keyCode==KeyEvent.KEYCODE_NUMPAD_ENTER)){
@@ -1533,11 +1533,13 @@ public class MainActivity extends Activity {
     }
     void showQueue(){
         if(queueNames.isEmpty() && currentSongId>0){
-            queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();
-            queueIds.add(currentSongId);queueNames.add(title==null?"正在播放":title.getText().toString());
-            queueArtists.add(artist==null?"":artist.getText().toString());
-            queueArts.add("");
-            queueIndex=0;
+            queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queuePodcastProgramIds.clear();
+            queueIds.add(currentSongId);
+            String nowName=title==null?"正在播放":title.getText().toString();
+            String nowArtist=artist==null?"":artist.getText().toString();
+            if(nowName.trim().isEmpty()||"未知歌曲".equals(nowName))nowName="正在播放的歌曲";
+            if(nowArtist.trim().isEmpty()||"未知歌曲".equals(nowArtist))nowArtist="正在获取歌曲信息";
+            queueNames.add(nowName);queueArtists.add(nowArtist);queueArts.add("");queueIndex=0;
         }
         if(queueNames.isEmpty()){playbackState.setText("当前没有可显示的播放曲目");return;}
         if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;return;}
