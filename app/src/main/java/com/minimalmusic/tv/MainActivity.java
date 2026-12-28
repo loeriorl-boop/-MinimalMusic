@@ -1684,7 +1684,8 @@ public class MainActivity extends Activity {
             else if(code==802) msg="已扫码，请在手机确认";
             else if(code==803) msg="登录成功，会话已保存";
             else if(code==800) msg="二维码已过期，请重新获取";
-            else if(code==-462 && j.optString("verifyUrl","").startsWith("https://")) msg="网易云要求安全验证，点击此处打开验证页面";
+            else if(code==-462 && j.optString("verifyUrl","").startsWith("https://")) msg="网易云要求安全验证：点击此处完成验证，返回本应用后会继续检查登录状态";
+            else if(code==-462) msg="网易云要求安全验证；请稍后重试，登录检查不会停止";
             else msg="登录接口返回异常："+apiError(j);
             if(code==803) {
                 String cookie=j.optString("cookie","");
@@ -1727,7 +1728,7 @@ public class MainActivity extends Activity {
                     status.setOnClickListener(null);
                 }
             });
-            if((code==803 || code==800 || code==-462) && poller!=null) poller.shutdown();
+            // Keep polling after a NetEase -462 challenge. Once the user completes the\n            // official verification page and returns, the next check can finish login.\n            if((code==803 || code==800) && poller!=null) poller.shutdown();
         } catch(Exception e) {
             String reason=exceptionSummary(e);
             runOnUiThread(() -> status.setText("连接服务失败，正在重试："+reason));
