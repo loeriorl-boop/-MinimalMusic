@@ -449,11 +449,24 @@ public class MainActivity extends Activity {
                     }
                 }
             }
+            try {
+                android.bluetooth.BluetoothAdapter adapter=android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+                if(adapter!=null && adapter.isEnabled()) {
+                    java.util.Set<android.bluetooth.BluetoothDevice> paired=adapter.getBondedDevices();
+                    if(paired!=null) for(android.bluetooth.BluetoothDevice device:paired) {
+                        String name=device.getName();
+                        if(name!=null && !name.trim().isEmpty()) {
+                            String entry=name+"（已配对，点击打开系统连接）";
+                            if(!labels.contains(entry)) labels.add(entry);
+                        }
+                    }
+                }
+            } catch(Exception ignored) { }
             if(labels.size()==0){new android.app.AlertDialog.Builder(this).setTitle("音源输出设备").setMessage("目前系统没有报告已连接的蓝牙音频设备。请先在当贝系统设置中配对并连接蓝牙耳机/音箱，再返回此处刷新。").setPositiveButton("蓝牙设置",(d,w)->{try{startActivity(new Intent("android.settings.BLUETOOTH_SETTINGS"));}catch(Exception ignored){try{startActivity(new Intent("android.settings.SETTINGS"));}catch(Exception ignored2){}}}).setNegativeButton("关闭",null).show();return;}
             final java.util.ArrayList<android.media.MediaRouter.RouteInfo> choices=routes;
             new android.app.AlertDialog.Builder(this).setTitle("音源输出设备").setItems(labels.toArray(new String[0]),(d,w)->{
                 if(w<choices.size()) router.selectRoute(android.media.MediaRouter.ROUTE_TYPE_LIVE_AUDIO,choices.get(w));
-                else new android.app.AlertDialog.Builder(this).setTitle("蓝牙设备由系统管理").setMessage("此设备已被 Android 检测为蓝牙音频输出。Android 7.1 不允许普通应用直接指定某个 A2DP 设备；请在当贝蓝牙设置中选择该设备，系统会自动将音乐输出切换过去。").setPositiveButton("打开蓝牙设置",(dd,ww)->{try{startActivity(new Intent("android.settings.BLUETOOTH_SETTINGS"));}catch(Exception ignored){}}).setNegativeButton("关闭",null).show();
+                else new android.app.AlertDialog.Builder(this).setTitle("蓝牙设备由系统管理").setMessage("Android 7.1 不允许普通应用直接连接或指定某个已配对的 A2DP 设备。请在系统蓝牙设置中连接该设备，连接后音乐会自动切换输出。").setPositiveButton("打开蓝牙设置",(dd,ww)->{try{startActivity(new Intent("android.settings.BLUETOOTH_SETTINGS"));}catch(Exception ignored){try{startActivity(new Intent("android.settings.SETTINGS"));}catch(Exception ignored2){}}}).setNegativeButton("关闭",null).show();
             }).setNegativeButton("刷新", (d,w)->showAudioRoutes()).setNeutralButton("关闭",null).show();
         }catch(Exception e){new android.app.AlertDialog.Builder(this).setTitle("音源输出设备").setMessage("当前系统不支持应用内切换，请使用系统声音设置。").setPositiveButton("关闭",null).show();}
     }
