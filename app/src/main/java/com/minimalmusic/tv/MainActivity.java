@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private long currentSongId = -1;
     private final java.util.ArrayList<Runnable> embeddedBackStack = new java.util.ArrayList<>();
     private int repeatMode = Player.REPEAT_MODE_ALL;
+    private int playbackModeIndex = 1; // 0 顺序，1 列表循环，2 单曲循环，3 随机，4 网易云心动
     private boolean shuffleEnabled = false;
     private final java.util.HashSet<Long> shufflePlayedIds = new java.util.HashSet<>();
     private long currentArtistId=0, currentAlbumId=0;
@@ -294,8 +295,9 @@ public class MainActivity extends Activity {
         TextView nextTrack=label("⏭",16,0xffaaa7a0);
         repeatTrackView=label("↻",17,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
         heartTrackView=label("♡",17,0xffaaa7a0);
+        heartTrackView.setVisibility(View.GONE);
         TextView queueTrack=label("☷",17,0xffaaa7a0);
-        TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack,heartTrackView,queueTrack};
+        TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack,queueTrack};
         for(int ti=0;ti<transportItems.length;ti++){
             TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);
             control.setFocusable(true);control.setClickable(true);
@@ -310,7 +312,7 @@ public class MainActivity extends Activity {
         previousTrack.setOnClickListener(v->playQueueStep(-1));
         playPause.setOnClickListener(v->togglePlayback());
         nextTrack.setOnClickListener(v->playQueueStep(1));
-        repeatTrack.setContentDescription("切换播放模式："+(repeatMode==Player.REPEAT_MODE_OFF?"顺序播放":repeatMode==Player.REPEAT_MODE_ALL?"列表循环":"单曲循环"));
+        updatePlaybackModeControl();
         repeatTrack.setOnClickListener(v->cycleRepeat());
         heartTrackView.setContentDescription("网易云心动模式");
         heartTrackView.setOnClickListener(v->startHeartMode());
@@ -1343,16 +1345,40 @@ public class MainActivity extends Activity {
         else queueIndex=(queueIndex+delta+queueIds.size())%queueIds.size();
         playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));
     }
+    void updatePlaybackModeControl(){
+        String[] icons={"▶","🔁","🔂","🔀","♥"};
+        String[] descriptions={"顺序播放","列表循环","单曲循环","当前列表随机播放","网易云心动模式"};
+        int mode=Math.max(0,Math.min(4,playbackModeIndex));
+        if(repeatTrackView!=null){
+            repeatTrackView.setText(icons[mode]);
+            repeatTrackView.setContentDescription("播放模式："+descriptions[mode]+"；按下切换");
+        }
+        if(playbackState!=null)playbackState.setText("播放模式："+descriptions[mode]);
+    }
     void cycleRepeat(){cycleRepeat(1);}
     void cycleRepeat(int direction){
-        if(direction>=0) repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ALL:repeatMode==Player.REPEAT_MODE_ALL?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF;
-        else repeatMode=repeatMode==Player.REPEAT_MODE_OFF?Player.REPEAT_MODE_ONE:repeatMode==Player.REPEAT_MODE_ONE?Player.REPEAT_MODE_ALL:Player.REPEAT_MODE_OFF;
-        // Queue progression is controlled by onPlaybackStateChanged; keep ExoPlayer's internal repeat disabled.
+        int next=(playbackModeIndex+(direction>=0?1:4))%5;
+        if(heartModeEnabled && next!=4){
+            heartModeEnabled=false;
+            if(heartTrackView!=null)heartTrackView.setText("♡");
+        }
+        playbackModeIndex=next;
+        if(next==4){
+            if(!heartModeEnabled)startHeartMode();
+            else updatePlaybackModeControl();
+            return;
+        }
+        if(next==3){
+            shuffleEnabled=true;
+            shufflePlayedIds.clear();
+            if(currentSongId>0)shufflePlayedIds.add(currentSongId);
+        }else{
+            shuffleEnabled=false;
+            shufflePlayedIds.clear();
+        }
+        repeatMode=next==0?Player.REPEAT_MODE_OFF:next==1?Player.REPEAT_MODE_ALL:next==2?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF;
         if(player!=null)player.setRepeatMode(Player.REPEAT_MODE_OFF);
-        String modeLabel=repeatMode==Player.REPEAT_MODE_OFF?"↻":repeatMode==Player.REPEAT_MODE_ALL?"🔁":"🔂";
-        String spokenMode=repeatMode==Player.REPEAT_MODE_OFF?"循环关闭":repeatMode==Player.REPEAT_MODE_ALL?"列表循环":"单曲循环";
-        if(repeatTrackView!=null){repeatTrackView.setText(modeLabel);repeatTrackView.setContentDescription(spokenMode+"，按下切换");}
-        if(playbackState!=null)playbackState.setText("播放模式："+spokenMode);
+        updatePlaybackModeControl();
     }
     void showSongQueueActions(long id,String name,String singer,String art){
         if(id<=0)return;
@@ -1747,14 +1773,19 @@ public class MainActivity extends Activity {
     void startHeartMode(){
         if(heartModeEnabled){
             heartModeEnabled=false;
+            playbackModeIndex=0;
+            shuffleEnabled=false;
             if(heartTrackView!=null)heartTrackView.setText("♡");
+            updatePlaybackModeControl();
             if(playbackState!=null)playbackState.setText("已退出心动模式");
             return;
         }
         long seed=currentSongId();
-        if(seed<=0){if(playbackState!=null)playbackState.setText("请先播放一首歌曲，再开启心动模式");return;}
-        if(currentPlaylistId<=0){if(playbackState!=null)playbackState.setText("心动模式需要从一个网易云歌单中播放歌曲，请先打开歌单");return;}
+        if(seed<=0){playbackModeIndex=0;updatePlaybackModeControl();if(playbackState!=null)playbackState.setText("请先播放一首歌曲，再开启心动模式");return;}
+        if(currentPlaylistId<=0){playbackModeIndex=0;updatePlaybackModeControl();if(playbackState!=null)playbackState.setText("心动模式需要从一个网易云歌单中播放歌曲，请先打开歌单");return;}
         heartModeEnabled=true;
+        playbackModeIndex=4;
+        updatePlaybackModeControl();
         if(heartTrackView!=null)heartTrackView.setText("♥");
         shuffleEnabled=false;
         shufflePlayedIds.clear();
@@ -1767,11 +1798,11 @@ public class MainActivity extends Activity {
                 if(songs==null){JSONObject data=response.optJSONObject("data");if(data!=null){songs=data.optJSONArray("songs");if(songs==null)songs=data.optJSONArray("playlist");if(songs==null)songs=data.optJSONArray("dailySongs");}}
                 final JSONArray result=songs;
                 runOnUiThread(()->{
-                    if(result==null||result.length()==0){heartModeEnabled=false;if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("网易云暂未返回心动推荐，可能是接口或歌单权限限制");return;}
+                    if(result==null||result.length()==0){heartModeEnabled=false;playbackModeIndex=0;updatePlaybackModeControl();if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("网易云暂未返回心动推荐，可能是接口或歌单权限限制");return;}
                     setSearchQueue(result,0);
                     playbackState.setText("网易云心动模式已开启 · "+result.length()+" 首推荐");
                 });
-            }catch(Exception e){runOnUiThread(()->{heartModeEnabled=false;if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("心动模式暂不可用："+exceptionSummary(e));});}
+            }catch(Exception e){runOnUiThread(()->{heartModeEnabled=false;playbackModeIndex=0;updatePlaybackModeControl();if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("心动模式暂不可用："+exceptionSummary(e));});}
         });
     }
     void loadMoreHeartModeSongs(){
