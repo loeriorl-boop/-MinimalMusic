@@ -33,6 +33,8 @@ public class MainActivity extends Activity {
     private boolean favoriteRequestPending = false;
     private boolean podcastSearchMode = false;
     private TextView similarRoamView;
+    private TextView playlistsTabView, podcastsTabView;
+    private boolean podcastTabSelected = false;
     private final java.util.ArrayList<Long> roamSavedIds = new java.util.ArrayList<>();
     private final java.util.ArrayList<String> roamSavedNames = new java.util.ArrayList<>();
     private final java.util.ArrayList<String> roamSavedArtists = new java.util.ArrayList<>();
@@ -222,7 +224,22 @@ public class MainActivity extends Activity {
         playbackProgress.setThumb(bg(0xffc78354,8));
         playbackProgress.setIndeterminate(false);playbackProgress.setPadding(0,0,0,0);
         playbackProgress.setFocusable(true);playbackProgress.setFocusableInTouchMode(false);
-        playbackProgress.setContentDescription("播放进度，使用左右键调整");
+        playbackProgress.setContentDescription("播放进度，使用左右键调整；每次移动约五秒");
+        playbackProgress.setOnKeyListener((v,keyCode,event)->{
+            if(keyCode!=KeyEvent.KEYCODE_DPAD_LEFT&&keyCode!=KeyEvent.KEYCODE_DPAD_RIGHT)return false;
+            if(event.getAction()==KeyEvent.ACTION_DOWN){
+                if(player==null||player.getDuration()<=0||player.isCurrentMediaItemLive())return true;
+                if(event.getRepeatCount()==0||event.getRepeatCount()%3==0){
+                    long step=5000L;
+                    long target=player.getCurrentPosition()+(keyCode==KeyEvent.KEYCODE_DPAD_RIGHT?step:-step);
+                    player.seekTo(Math.max(0,Math.min(player.getDuration(),target)));
+                    userSeekingPlayback=true;
+                }
+                return true;
+            }
+            if(event.getAction()==KeyEvent.ACTION_UP){userSeekingPlayback=false;return true;}
+            return true;
+        });
         playbackProgress.setOnFocusChangeListener((v,focused)->{
             v.setBackground(focused?bg(0xfffff1e7,4):null);
             v.setElevation(focused?dp(2):0);
@@ -269,6 +286,28 @@ public class MainActivity extends Activity {
         playlistHeading=label("音乐",19,0xff344052);
         playlistHeading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         appPanel.addView(playlistHeading);
+        LinearLayout homeTabs=new LinearLayout(this);
+        homeTabs.setOrientation(LinearLayout.HORIZONTAL);
+        homeTabs.setGravity(Gravity.CENTER_VERTICAL);
+        p=new LinearLayout.LayoutParams(-1,dp(38));p.topMargin=dp(5);appPanel.addView(homeTabs,p);
+        playlistsTabView=label("歌单",14,0xffc78354);
+        podcastsTabView=label("播客",14,0xff8e887f);
+        for(TextView tab:new TextView[]{playlistsTabView,podcastsTabView}){
+            tab.setGravity(Gravity.CENTER);tab.setFocusable(true);tab.setClickable(true);
+            tab.setBackground(bg(0x00000000,8));
+            homeTabs.addView(tab,new LinearLayout.LayoutParams(dp(82),-1));
+            tab.setOnFocusChangeListener((v,focused)->v.setBackground(focused?bg(0xffffeadb,8):bg(0x00000000,8)));
+        }
+        playlistsTabView.setOnClickListener(v->switchHomeTab(false));
+        podcastsTabView.setOnClickListener(v->switchHomeTab(true));
+        playlistsTabView.setOnKeyListener((v,key,event)->{
+            if(event.getAction()==KeyEvent.ACTION_UP&&key==KeyEvent.KEYCODE_DPAD_RIGHT){podcastsTabView.requestFocus();switchHomeTab(true);return true;}
+            return false;
+        });
+        podcastsTabView.setOnKeyListener((v,key,event)->{
+            if(event.getAction()==KeyEvent.ACTION_UP&&key==KeyEvent.KEYCODE_DPAD_LEFT){playlistsTabView.requestFocus();switchHomeTab(false);return true;}
+            return false;
+        });
         searchInput=new EditText(this);searchInput.setSingleLine(true);searchInput.setTextSize(12);
         searchInput.setPadding(dp(6),0,dp(6),0);
         searchInput.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -356,22 +395,25 @@ public class MainActivity extends Activity {
         serverInput.clearFocus();
         qr.postDelayed(()->restoreSessionOrLogin(),500);
     }
+    void switchHomeTab(boolean podcasts){
+        podcastTabSelected=podcasts;
+        if(playlistsTabView!=null)playlistsTabView.setTextColor(podcasts?0xff8e887f:0xffc78354);
+        if(podcastsTabView!=null)podcastsTabView.setTextColor(podcasts?0xffc78354:0xff8e887f);
+        if(playlistHeading!=null)playlistHeading.setText(podcasts?"播客":"歌单");
+        if(podcasts)loadSubscribedPodcasts();
+        else loadLibrary("我的歌单","/user/playlist");
+    }
     void showFeatureMenu(){
-        String[] names={"刷新我的歌单","我喜欢的","听歌排行","歌单管理","歌词","歌曲评论","播放队列","循环模式","随机播放","心动模式","播客","搜索 MV"};
+        String[] names={"刷新我的歌单","我喜欢的","歌词","歌曲评论","心动模式","播客","搜索 MV"};
         new android.app.AlertDialog.Builder(this).setTitle("音乐库").setItems(names,(d,w)->{
             switch(w){
                 case 0:loadLibrary("我的歌单","/user/playlist");break;
                 case 1:loadLibrary("我喜欢的","/likelist");break;
-                case 2:loadLibrary("听歌排行","/user/record");break;
-                case 3:showPlaylistManager();break;
-                case 4:showCurrentLyrics();break;
-                case 5:showCurrentComments();break;
-                case 6:showQueue();break;
-                case 7:cycleRepeat();break;
-                case 8:toggleShuffle();break;
-                case 9:startHeartMode();break;
-                case 10:loadSubscribedPodcasts();break;
-                case 11:searchMvs();break;
+                case 2:showCurrentLyrics();break;
+                case 3:showCurrentComments();break;
+                case 4:startHeartMode();break;
+                case 5:loadSubscribedPodcasts();break;
+                case 6:searchMvs();break;
             }
         }).setNegativeButton("关闭",null).show();
     }
