@@ -346,7 +346,7 @@ public class MainActivity extends Activity {
         repeatTrackView=label("↻",17,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
         heartTrackView=label("♡",17,0xffaaa7a0);
         heartTrackView.setContentDescription("收藏当前歌曲");
-        similarRoamView=label("✧",17,0xffaaa7a0);
+        similarRoamView=label("◉",18,0xffaaa7a0);
         similarRoamView.setContentDescription("开始相似歌曲漫游");
         TextView queueTrack=label("☷",17,0xffaaa7a0);
         TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack,heartTrackView,similarRoamView,queueTrack};
@@ -404,16 +404,17 @@ public class MainActivity extends Activity {
         else loadLibrary("我的歌单","/user/playlist");
     }
     void showFeatureMenu(){
-        String[] names={"刷新我的歌单","我喜欢的","歌词","歌曲评论","心动模式","播客","搜索 MV"};
+        String[] names={"每日推荐","刷新我的歌单","我喜欢的","歌词","歌曲评论","心动模式","播客","搜索 MV"};
         new android.app.AlertDialog.Builder(this).setTitle("音乐库").setItems(names,(d,w)->{
             switch(w){
-                case 0:loadLibrary("我的歌单","/user/playlist");break;
-                case 1:loadLibrary("我喜欢的","/likelist");break;
-                case 2:showCurrentLyrics();break;
-                case 3:showCurrentComments();break;
-                case 4:startHeartMode();break;
-                case 5:loadSubscribedPodcasts();break;
-                case 6:searchMvs();break;
+                case 0:loadLibrary("每日推荐","/recommend/songs");break;
+                case 1:loadLibrary("我的歌单","/user/playlist");break;
+                case 2:loadLibrary("我喜欢的","/likelist");break;
+                case 3:showCurrentLyrics();break;
+                case 4:showCurrentComments();break;
+                case 5:startHeartMode();break;
+                case 6:loadSubscribedPodcasts();break;
+                case 7:searchMvs();break;
             }
         }).setNegativeButton("关闭",null).show();
     }
@@ -1437,11 +1438,12 @@ public class MainActivity extends Activity {
         playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));
     }
     void updatePlaybackModeControl(){
-        String[] icons={"→","⟳","1↻","⤨","✦"};
+        String[] icons={"→","⟳","1↻","⤨","☁♫"};
         String[] descriptions={"顺序播放","列表循环","单曲循环","当前列表随机播放","网易云心动模式"};
         int mode=Math.max(0,Math.min(4,playbackModeIndex));
         if(repeatTrackView!=null){
             repeatTrackView.setText(icons[mode]);
+            repeatTrackView.setTextColor(mode==4?0xffe34b55:0xffaaa7a0);
             repeatTrackView.setContentDescription("播放模式："+descriptions[mode]+"；按下切换");
         }
         if(playbackState!=null)playbackState.setText("播放模式："+descriptions[mode]);
@@ -1955,11 +1957,11 @@ public class MainActivity extends Activity {
         if(saveOriginal)savePreRoamQueue();
         similarRoamEnabled=true;heartModeEnabled=false;shuffleEnabled=false;repeatMode=Player.REPEAT_MODE_OFF;
         if(player!=null)player.setRepeatMode(Player.REPEAT_MODE_OFF);
-        if(similarRoamView!=null){similarRoamView.setText("✦");similarRoamView.setContentDescription("漫游已开启，再按可重新选择起点或关闭");}
+        if(similarRoamView!=null){similarRoamView.setText("◎");similarRoamView.setContentDescription("漫游已开启，再按可重新选择起点或关闭");}
         if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("正在寻找相似歌曲…");fetchSimilarRoamBatch(seed,true);
     }
     void stopSimilarRoamAndRestore(){
-        similarRoamEnabled=false;if(similarRoamView!=null){similarRoamView.setText("✧");similarRoamView.setContentDescription("开始相似歌曲漫游");}
+        similarRoamEnabled=false;if(similarRoamView!=null){similarRoamView.setText("◉");similarRoamView.setContentDescription("开始相似歌曲漫游");}
         queueIds.clear();queueIds.addAll(roamSavedIds);queueNames.clear();queueNames.addAll(roamSavedNames);queueArtists.clear();queueArtists.addAll(roamSavedArtists);queueArts.clear();queueArts.addAll(roamSavedArts);
         queueIndex=roamSavedIndex;int pos=queueIds.indexOf(roamSavedSongId);if(pos>=0)queueIndex=pos;
         if(queueIndex>=0&&queueIndex<queueIds.size())playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));else playbackState.setText("漫游已关闭");
