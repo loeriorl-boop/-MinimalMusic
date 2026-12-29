@@ -350,19 +350,19 @@ public class MainActivity extends Activity {
         transport.setGravity(Gravity.CENTER);
         p=new LinearLayout.LayoutParams(-1,dp(32));p.topMargin=dp(3);p.bottomMargin=dp(2);
         playbackControls.addView(transport,p);
-        TextView previousTrack=label("◁|",17,0xffaaa7a0);
-        TextView playPause=label("▷",18,0xffaaa7a0);
-        TextView nextTrack=label("|▷",17,0xffaaa7a0);
-        repeatTrackView=label("⇥",22,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
-        heartTrackView=label("♡",22,0xffaaa7a0);heartTrackView.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
+        TextView previousTrack=label("|◀◀",22,0xffaaa7a0);previousTrack.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+        TextView playPause=label("▶",22,0xffaaa7a0);playPause.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+        TextView nextTrack=label("▶▶|",22,0xffaaa7a0);nextTrack.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+        repeatTrackView=label("⇥",22,0xffaaa7a0);repeatTrackView.setTypeface(Typeface.create("sans-serif",Typeface.BOLD)); TextView repeatTrack=repeatTrackView;
+        heartTrackView=label("♡",25,0xffaaa7a0);heartTrackView.setTypeface(Typeface.create("serif",Typeface.NORMAL));
         heartTrackView.setContentDescription("收藏当前歌曲");
-        similarRoamView=label("⦿",22,0xffaaa7a0);similarRoamView.setContentDescription("开始相似歌曲漫游");
+        similarRoamView=label("◎",22,0xffaaa7a0);similarRoamView.setContentDescription("开始相似歌曲漫游");
         roamStatusView=label("漫游中",9,0xffc78354);roamStatusView.setVisibility(View.GONE);
         TextView queueTrack=label("☷",20,0xffaaa7a0);
         TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack,heartTrackView,similarRoamView,queueTrack};
         for(int ti=0;ti<transportItems.length;ti++){
             TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);control.setIncludeFontPadding(false);
-            control.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));control.setFocusable(true);control.setClickable(true);
+            control.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));control.setTextSize(22);control.setFocusable(true);control.setClickable(true);
             control.setPadding(0,0,0,0);control.setMinWidth(dp(42));control.setMinimumWidth(dp(42));
             control.setOnFocusChangeListener((v,focused)->{
                 ((TextView)v).setTextColor(focused?0xffc78354:0xffaaa7a0);
@@ -2025,12 +2025,12 @@ public class MainActivity extends Activity {
         if(saveOriginal)savePreRoamQueue();
         similarRoamEnabled=true;heartModeEnabled=false;shuffleEnabled=false;repeatMode=Player.REPEAT_MODE_OFF;
         if(player!=null)player.setRepeatMode(Player.REPEAT_MODE_OFF);
-        if(similarRoamView!=null){similarRoamView.setText("⦿");similarRoamView.setContentDescription("漫游已开启，再按可重新选择起点或关闭");}
+        if(similarRoamView!=null){similarRoamView.setText("◎");similarRoamView.setContentDescription("漫游已开启，再按可重新选择起点或关闭");}
         if(roamStatusView!=null)roamStatusView.setVisibility(View.VISIBLE);
         if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("正在寻找相似歌曲…");fetchSimilarRoamBatch(seed,true);
     }
     void stopSimilarRoamAndRestore(){
-        similarRoamEnabled=false;if(similarRoamView!=null){similarRoamView.setText("◉");similarRoamView.setContentDescription("开始相似歌曲漫游");}
+        similarRoamEnabled=false;if(similarRoamView!=null){similarRoamView.setText("◎");similarRoamView.setContentDescription("开始相似歌曲漫游");}
         if(roamStatusView!=null)roamStatusView.setVisibility(View.GONE);
         queueIds.clear();queueIds.addAll(roamSavedIds);queueNames.clear();queueNames.addAll(roamSavedNames);queueArtists.clear();queueArtists.addAll(roamSavedArtists);queueArts.clear();queueArts.addAll(roamSavedArts);
         queueIndex=roamSavedIndex;int pos=queueIds.indexOf(roamSavedSongId);if(pos>=0)queueIndex=pos;
@@ -2207,7 +2207,7 @@ public class MainActivity extends Activity {
         if(playbackDuration!=null)playbackDuration.setTextColor(0xff6f7077);
         heartModeEnabled=false;
         if(heartTrackView!=null)heartTrackView.setText("♡");
-        if(similarRoamEnabled){similarRoamEnabled=false;if(similarRoamView!=null)similarRoamView.setText("✧");}
+        if(similarRoamEnabled){similarRoamEnabled=false;if(similarRoamView!=null)similarRoamView.setText("◎");}
         if(playbackNow!=null) playbackNow.setVisibility(View.GONE);
         if(title!=null) title.setVisibility(View.GONE);
         if(artist!=null) artist.setVisibility(View.GONE);
