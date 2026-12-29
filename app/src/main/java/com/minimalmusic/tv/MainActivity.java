@@ -508,7 +508,7 @@ public class MainActivity extends Activity {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         @Override public void draw(Canvas canvas){
             android.graphics.Rect b=getBounds();float left=b.left+b.width()*.22f,right=b.right-b.width()*.22f;
-            paint.setColor(0xffaaa7a0);paint.setStrokeWidth(Math.max(1.7f,dp(2)));paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setColor(0xffaaa7a0);paint.setStrokeWidth(Math.max(1.7f,dp(2)));paint.setStrokeCap(Paint.Cap.SQUARE);
             for(int i=0;i<3;i++){float y=b.top+b.height()*(.28f+i*.22f);canvas.drawLine(left,y,right,y,paint);}
         }
         @Override public void setAlpha(int alpha){}
@@ -1407,16 +1407,17 @@ public class MainActivity extends Activity {
                     queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIndex=-1;
                     for(int qi=0;qi<list.length();qi++){JSONObject q=list.optJSONObject(qi);if(q==null)continue;long qid=q.optLong("id");if(qid<=0)continue;String qn=q.optString("name","歌曲");String qaName="";JSONArray qar=q.optJSONArray("ar");if(qar!=null)for(int qj=0;qj<qar.length();qj++){JSONObject qa=qar.optJSONObject(qj);if(qa!=null){if(!qaName.isEmpty())qaName+=" / ";qaName+=qa.optString("name","");}}JSONObject qal=q.optJSONObject("al");queueIds.add(qid);queueNames.add(qn);queueArtists.add(qaName);queueArts.add(qal==null?"":qal.optString("picUrl",""));}
                     // Spotify-style shuffle action at the top of each playlist page.
-                    TextView shuffleButton=label("⤨  随机播放",13,0xffffffff);
+                    TextView shuffleButton=label("↻  随机播放",11,0xffffffff);
+                     android.text.SpannableString shuffleLabel=new android.text.SpannableString("↻  随机播放");shuffleLabel.setSpan(new android.text.style.RelativeSizeSpan(1.45f),0,1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);shuffleButton.setText(shuffleLabel);
                     shuffleButton.setGravity(Gravity.CENTER);
-                    shuffleButton.setPadding(dp(10),dp(3),dp(10),dp(3));
+                    shuffleButton.setPadding(dp(7),0,dp(7),0);
                     shuffleButton.setBackground(bg(0xffc78354,24));
                     shuffleButton.setFocusable(true);
                     shuffleButton.setClickable(true);
                     applyTvFocus(shuffleButton,false);
                     shuffleButton.setOnClickListener(v -> startShuffleFromCurrentQueue());
-                    LinearLayout.LayoutParams shuffleLp=new LinearLayout.LayoutParams(-2,dp(28));
-                    shuffleLp.topMargin=dp(1);shuffleLp.bottomMargin=dp(3);
+                    LinearLayout.LayoutParams shuffleLp=new LinearLayout.LayoutParams(-2,dp(23));
+                    shuffleLp.topMargin=0;shuffleLp.bottomMargin=dp(2);
                     results.addView(shuffleButton,shuffleLp);
                     for(int i=0;i<list.length();i++){
                         JSONObject song=list.optJSONObject(i);if(song==null)continue;
@@ -1642,7 +1643,7 @@ public class MainActivity extends Activity {
         if(needsMetadata&&!queueMetadataLoading)enrichQueueMetadata();
         if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;return;}
         queuePanel=new FrameLayout(this);
-        GradientDrawable queueSurface=bg(0xff3b4b5e,16);queueSurface.setStroke(dp(1),0xff647386);queuePanel.setBackground(queueSurface);
+        GradientDrawable queueSurface=bg(0xff657487,16);queueSurface.setStroke(dp(1),0xff8794a3);queuePanel.setBackground(queueSurface);
         queuePanel.setElevation(dp(18));
         FrameLayout.LayoutParams panelLp=new FrameLayout.LayoutParams(dp(440),dp(390),Gravity.BOTTOM|Gravity.RIGHT);
         panelLp.setMargins(0,0,dp(28),dp(28));
@@ -1664,16 +1665,16 @@ public class MainActivity extends Activity {
         for(int i=0;i<queueNames.size();i++){
             final int position=i;
             LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(6),dp(4),dp(6),dp(4));row.setFocusable(true);row.setClickable(true);row.setBackground(bg(0xff4a5b70,8));
+            row.setPadding(dp(6),dp(4),dp(6),dp(4));row.setFocusable(true);row.setClickable(true);row.setBackground(bg(0xff718196,8));
             ImageView imageView=new ImageView(this);imageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            imageView.setBackground(bg(0xff526176,6));row.addView(imageView,new LinearLayout.LayoutParams(dp(34),dp(34)));
+            imageView.setBackground(bg(0xff8290a1,6));row.addView(imageView,new LinearLayout.LayoutParams(dp(34),dp(34)));
             String artwork=queueArts.get(i);if(artwork!=null&&!artwork.isEmpty())loadSmallArtwork(artwork,imageView);
             LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);labels.setPadding(dp(10),0,0,0);
             boolean playing=i==queueIndex||queueIds.get(i)==currentSongId;
-            TextView queueTitle=label((playing?"♫  ":"")+queueNames.get(i),13,playing?0xffffbd83:0xfff7f5f1);
+            TextView queueTitle=label((playing?"♫  ":"")+queueNames.get(i),13,playing?0xffffd2a8:0xff182a40);
             queueTitle.setMaxLines(1);queueTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
             labels.addView(queueTitle);
-            TextView queueArtist=label(queueArtists.get(i),11,0xffc0c8d2);queueArtist.setMaxLines(1);queueArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(queueArtist);
+            TextView queueArtist=label(queueArtists.get(i),11,0xff34465b);queueArtist.setMaxLines(1);queueArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(queueArtist);
             row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
             applyTvFocus(row,false);
             row.setOnLongClickListener(v->{showSongQueueActions(queueIds.get(position),queueNames.get(position),queueArtists.get(position),queueArts.get(position));return true;});
