@@ -1987,7 +1987,7 @@ public class MainActivity extends Activity {
             heartModeEnabled=false;
             playbackModeIndex=0;
             shuffleEnabled=false;
-            if(heartTrackView!=null)heartTrackView.setText("♡");
+            if(heartTrackView!=null)setFavoriteIcon(false);
             updatePlaybackModeControl();
             if(playbackState!=null)playbackState.setText("已退出心动模式");
             return;
@@ -1998,7 +1998,7 @@ public class MainActivity extends Activity {
         heartModeEnabled=true;
         playbackModeIndex=4;
         updatePlaybackModeControl();
-        if(heartTrackView!=null)heartTrackView.setText("♡");
+        if(heartTrackView!=null)setFavoriteIcon(false);
         shuffleEnabled=false;
         shufflePlayedIds.clear();
         playbackState.setText("正在生成网易云心动歌单…");
@@ -2010,11 +2010,11 @@ public class MainActivity extends Activity {
                 if(songs==null){JSONObject data=response.optJSONObject("data");if(data!=null){songs=data.optJSONArray("songs");if(songs==null)songs=data.optJSONArray("playlist");if(songs==null)songs=data.optJSONArray("dailySongs");}}
                 final JSONArray result=songs;
                 runOnUiThread(()->{
-                    if(result==null||result.length()==0){heartModeEnabled=false;playbackModeIndex=0;updatePlaybackModeControl();if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("网易云暂未返回心动推荐，可能是接口或歌单权限限制");return;}
+                    if(result==null||result.length()==0){heartModeEnabled=false;playbackModeIndex=0;updatePlaybackModeControl();if(heartTrackView!=null)setFavoriteIcon(false);playbackState.setText("网易云暂未返回心动推荐，可能是接口或歌单权限限制");return;}
                     setSearchQueue(result,0);
                     playbackState.setText("网易云心动模式已开启 · "+result.length()+" 首推荐");
                 });
-            }catch(Exception e){runOnUiThread(()->{heartModeEnabled=false;playbackModeIndex=0;updatePlaybackModeControl();if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("心动模式暂不可用："+exceptionSummary(e));});}
+            }catch(Exception e){runOnUiThread(()->{heartModeEnabled=false;playbackModeIndex=0;updatePlaybackModeControl();if(heartTrackView!=null)setFavoriteIcon(false);playbackState.setText("心动模式暂不可用："+exceptionSummary(e));});}
         });
     }
     void loadMoreHeartModeSongs(){
@@ -2029,11 +2029,11 @@ public class MainActivity extends Activity {
                 final JSONArray result=songs;
                 runOnUiThread(()->{
                     if(!heartModeEnabled)return;
-                    if(result==null||result.length()==0){heartModeEnabled=false;if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("心动推荐已播放完毕");return;}
+                    if(result==null||result.length()==0){heartModeEnabled=false;if(heartTrackView!=null)setFavoriteIcon(false);playbackState.setText("心动推荐已播放完毕");return;}
                     setSearchQueue(result,0);
                     playbackState.setText("心动模式 · 已更新下一组推荐");
                 });
-            }catch(Exception e){runOnUiThread(()->{heartModeEnabled=false;if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("心动推荐暂时中断");});}
+            }catch(Exception e){runOnUiThread(()->{heartModeEnabled=false;if(heartTrackView!=null)setFavoriteIcon(false);playbackState.setText("心动推荐暂时中断");});}
         });
     }
     void handleSimilarRoamButton(){
@@ -2071,7 +2071,7 @@ public class MainActivity extends Activity {
         if(player!=null)player.setRepeatMode(Player.REPEAT_MODE_OFF);
         if(similarRoamView!=null){similarRoamView.setText("");similarRoamView.setContentDescription("漫游已开启，再按可重新选择起点或关闭");}
         if(roamStatusView!=null)roamStatusView.setVisibility(View.VISIBLE);
-        if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("正在寻找相似歌曲…");fetchSimilarRoamBatch(seed,true);
+        if(heartTrackView!=null)setFavoriteIcon(false);playbackState.setText("正在寻找相似歌曲…");fetchSimilarRoamBatch(seed,true);
     }
     void stopSimilarRoamAndRestore(){
         similarRoamEnabled=false;if(similarRoamView!=null){similarRoamView.setText("");similarRoamView.setContentDescription("开始相似歌曲漫游");}
@@ -2250,7 +2250,7 @@ public class MainActivity extends Activity {
         if(playbackElapsed!=null)playbackElapsed.setTextColor(0xff6f7077);
         if(playbackDuration!=null)playbackDuration.setTextColor(0xff6f7077);
         heartModeEnabled=false;
-        if(heartTrackView!=null)heartTrackView.setText("♡");
+        if(heartTrackView!=null)setFavoriteIcon(false);
         if(similarRoamEnabled){similarRoamEnabled=false;if(similarRoamView!=null)similarRoamView.setText("◎");}
         if(playbackNow!=null) playbackNow.setVisibility(View.GONE);
         if(title!=null) title.setVisibility(View.GONE);
@@ -2353,7 +2353,7 @@ public class MainActivity extends Activity {
             queueIds.add(id);queueNames.add(name);queueArtists.add(singer);queueArts.add(artUrl==null?"":artUrl);queueIndex=0;
         }
         currentSongFavorited=false;
-        if(heartTrackView!=null)heartTrackView.setText("♡");
+        if(heartTrackView!=null)setFavoriteIcon(false);
         refreshFavoriteState(id);
         if(shuffleEnabled) shufflePlayedIds.add(id);
         final int requestToken=++playbackRequestToken;
