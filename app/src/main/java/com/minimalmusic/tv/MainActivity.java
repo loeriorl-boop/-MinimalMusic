@@ -348,7 +348,7 @@ public class MainActivity extends Activity {
         playbackTransport=new LinearLayout(this);
         LinearLayout transport=playbackTransport;
         transport.setGravity(Gravity.CENTER);
-        p=new LinearLayout.LayoutParams(-1,dp(32));p.topMargin=dp(3);p.bottomMargin=dp(2);
+        p=new LinearLayout.LayoutParams(-1,dp(32));
         playbackControls.addView(transport,p);
         TextView previousTrack=label("⏮",16,0xffaaa7a0);
         TextView playPause=label("▶",16,0xffaaa7a0);
@@ -363,18 +363,18 @@ public class MainActivity extends Activity {
         for(int ti=0;ti<transportItems.length;ti++){
             TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);control.setIncludeFontPadding(false);
             control.setFocusable(true);control.setClickable(true);
-            control.setPadding(0,0,0,0);control.setMinWidth(dp(36));control.setMinimumWidth(dp(36));
+            control.setPadding(dp(8),0,dp(8),0);
             control.setOnFocusChangeListener((v,focused)->{
                 ((TextView)v).setTextColor(focused?0xffc78354:0xffaaa7a0);
                 v.setBackground(focused?bg(0xffffeadb,6):bg(0x00000000,6));
                 v.setElevation(focused?dp(3):0);
             });
-            LinearLayout.LayoutParams controlLp=new LinearLayout.LayoutParams(0,dp(42),1);controlLp.gravity=Gravity.CENTER;transport.addView(control,controlLp);
+            transport.addView(control,new LinearLayout.LayoutParams(0,-1,1));
         }
         LinearLayout modeLabels=new LinearLayout(this);modeLabels.setOrientation(LinearLayout.HORIZONTAL);
-        for(int mi=0;mi<7;mi++){TextView caption=label(mi==3?"顺序播放":"",9,0xff99948b);caption.setGravity(Gravity.CENTER);caption.setSingleLine(true);modeLabels.addView(caption,new LinearLayout.LayoutParams(0,dp(16),1));if(mi==3)modeCaptionView=caption;}
-        playbackControls.addView(modeLabels,new LinearLayout.LayoutParams(-1,dp(16)));
-        LinearLayout roamHint=new LinearLayout(this);roamHint.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);roamHint.addView(roamStatusView);playbackControls.addView(roamHint,new LinearLayout.LayoutParams(-1,dp(12)));
+        for(int mi=0;mi<7;mi++){TextView caption=label(mi==3?"顺序播放":"",8,0xff99948b);caption.setGravity(Gravity.CENTER);caption.setSingleLine(true);modeLabels.addView(caption,new LinearLayout.LayoutParams(0,dp(11),1));if(mi==3)modeCaptionView=caption;}
+        playbackControls.addView(modeLabels,new LinearLayout.LayoutParams(-1,dp(11)));
+        LinearLayout roamHint=new LinearLayout(this);roamHint.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);roamHint.addView(roamStatusView);playbackControls.addView(roamHint,new LinearLayout.LayoutParams(-1,dp(9)));
         previousTrack.setOnClickListener(v->playQueueStep(-1));
         playPause.setOnClickListener(v->togglePlayback());
         nextTrack.setOnClickListener(v->playQueueStep(1));
@@ -975,7 +975,7 @@ public class MainActivity extends Activity {
                         textCol.setOrientation(LinearLayout.VERTICAL);
                         textCol.setPadding(dp(13),0,0,0);
                         textCol.addView(label(name,15,0xff20334b));
-                        TextView artistLine=label(singer,12,0xff99948b);
+                        TextView artistLine=label(singer,10,0xff99948b);
                         LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);
                         artistLp.topMargin=dp(3); textCol.addView(artistLine,artistLp);
                         item.addView(textCol,new LinearLayout.LayoutParams(0,-2,1));
@@ -1352,14 +1352,14 @@ public class MainActivity extends Activity {
                     // Spotify-style shuffle action at the top of each playlist page.
                     TextView shuffleButton=label("⤨  随机播放",15,0xffffffff);
                     shuffleButton.setGravity(Gravity.CENTER);
-                    shuffleButton.setPadding(dp(18),dp(10),dp(18),dp(10));
+                    shuffleButton.setPadding(dp(14),dp(5),dp(14),dp(5));
                     shuffleButton.setBackground(bg(0xffc78354,24));
                     shuffleButton.setFocusable(true);
                     shuffleButton.setClickable(true);
                     applyTvFocus(shuffleButton,false);
                     shuffleButton.setOnClickListener(v -> startShuffleFromCurrentQueue());
-                    LinearLayout.LayoutParams shuffleLp=new LinearLayout.LayoutParams(-2,dp(44));
-                    shuffleLp.topMargin=dp(4);shuffleLp.bottomMargin=dp(10);
+                    LinearLayout.LayoutParams shuffleLp=new LinearLayout.LayoutParams(-2,dp(34));
+                    shuffleLp.topMargin=dp(2);shuffleLp.bottomMargin=dp(4);
                     results.addView(shuffleButton,shuffleLp);
                     for(int i=0;i<list.length();i++){
                         JSONObject song=list.optJSONObject(i);if(song==null)continue;
@@ -1371,25 +1371,25 @@ public class MainActivity extends Activity {
                         LinearLayout row=new LinearLayout(this);
                         row.setOrientation(LinearLayout.HORIZONTAL);
                         row.setGravity(Gravity.CENTER_VERTICAL);
-                        row.setPadding(dp(10),dp(9),dp(10),dp(9));
+                        row.setPadding(dp(8),dp(2),dp(8),dp(2));
                         row.setBackground(bg(0x00000000,8));
                         row.setFocusable(true);row.setFocusableInTouchMode(false);row.setClickable(true);
                         row.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
                         ImageView thumb=new ImageView(this);
                         thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
                         thumb.setBackground(bg(0xffeee9e1,6));
-                        row.addView(thumb,new LinearLayout.LayoutParams(dp(42),dp(42)));
+                        row.addView(thumb,new LinearLayout.LayoutParams(dp(36),dp(36)));
                         if(art.startsWith("http"))loadSmallArtwork(art,thumb);
                         LinearLayout textCol=new LinearLayout(this);
                         textCol.setOrientation(LinearLayout.VERTICAL);
                         textCol.setPadding(dp(13),0,0,0);
                         LinearLayout titleLine=new LinearLayout(this);titleLine.setOrientation(LinearLayout.HORIZONTAL);titleLine.setGravity(Gravity.CENTER_VERTICAL);
-                        TextView playlistSongTitle=label(sn,15,0xff20334b);
+                        TextView playlistSongTitle=label(sn,14,0xff20334b);
                         titleLine.addView(playlistSongTitle,new LinearLayout.LayoutParams(0,-2,1));
                         if(sid==currentSongId) titleLine.addView(label("▶ 正在播放",11,0xffc78354),new LinearLayout.LayoutParams(-2,-2));
                         textCol.addView(titleLine);
                         TextView artistLine=label(singer,12,0xff99948b);
-                        LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(3);
+                        LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(1);
                         textCol.addView(artistLine,artistLp);
                         row.addView(textCol,new LinearLayout.LayoutParams(0,-2,1));
                         applyTvFocus(row,false);
@@ -1401,7 +1401,7 @@ public class MainActivity extends Activity {
                             }
                             return false;
                         });
-                        LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,-2);rowLp.bottomMargin=dp(5);
+                        LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,dp(44));rowLp.bottomMargin=dp(1);
                         results.addView(row,rowLp);
                     }
                     playbackState.setText(name+" · "+list.length()+" 首");
