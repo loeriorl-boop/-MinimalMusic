@@ -488,13 +488,10 @@ public class MainActivity extends Activity {
     final class DiscIconDrawable extends android.graphics.drawable.Drawable {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         @Override public void draw(Canvas canvas){
-            android.graphics.Rect b=getBounds();float cx=b.exactCenterX(),cy=b.exactCenterY(),r=Math.min(b.width(),b.height())*.46f;
-            int save=canvas.saveLayer(b.left,b.top,b.right,b.bottom,null);
-            paint.setStyle(Paint.Style.FILL);paint.setColor(0xffaaa7a0);canvas.drawCircle(cx,cy,r,paint);
-            paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));canvas.drawCircle(cx,cy,r*.27f,paint);paint.setXfermode(null);
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1.2f,r*.075f));paint.setColor(0xfff7f5f1);canvas.drawCircle(cx,cy,r*.48f,paint);
-            paint.setStyle(Paint.Style.FILL);paint.setColor(0xfff7f5f1);canvas.drawCircle(cx,cy,r*.105f,paint);
-            canvas.restoreToCount(save);
+            android.graphics.Rect b=getBounds();float cx=b.exactCenterX(),cy=b.exactCenterY(),r=Math.min(b.width(),b.height())*.43f;
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(Math.max(1.8f,r*.105f));paint.setColor(0xfff7f5f1);
+            canvas.drawCircle(cx,cy,r,paint);
+            paint.setStyle(Paint.Style.FILL);canvas.drawCircle(cx,cy,r*.115f,paint);
         }
         @Override public void setAlpha(int alpha){}
         @Override public void setColorFilter(android.graphics.ColorFilter filter){}
@@ -672,6 +669,7 @@ public class MainActivity extends Activity {
         if(n==0)return;
         panelColor=Color.rgb((int)Math.max(0,Math.min(255,r*100/n)),(int)Math.max(0,Math.min(255,g*100/n)),(int)Math.max(0,Math.min(255,bl*100/n)));
         if(immersivePlayback)applyPlaybackSkin(getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0));
+        else if(left!=null)left.setBackgroundColor(panelColor);
     }
     String apiError(JSONObject response) {
         String message=response.optString("message",response.optString("msg",""));
@@ -1001,7 +999,7 @@ public class MainActivity extends Activity {
                         textCol.setOrientation(LinearLayout.VERTICAL);
                         textCol.setPadding(dp(13),0,0,0);
                         textCol.addView(label(name,15,0xff20334b));
-                        TextView artistLine=label(singer,10,0xff99948b);
+                        TextView artistLine=label(singer,9,0xff99948b);
                         LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);
                         artistLp.topMargin=dp(3); textCol.addView(artistLine,artistLp);
                         item.addView(textCol,new LinearLayout.LayoutParams(0,-2,1));
@@ -1261,7 +1259,7 @@ public class MainActivity extends Activity {
                         LinearLayout row=new LinearLayout(this);
                         row.setOrientation(LinearLayout.HORIZONTAL);
                         row.setGravity(Gravity.CENTER_VERTICAL);
-                        row.setPadding(dp(8),dp(4),dp(8),dp(4));
+                        row.setPadding(dp(7),dp(1),dp(7),dp(1));
                         row.setBackground(bg(0x00000000,8));
                         ImageView thumb=new ImageView(this);
                         thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -1269,23 +1267,23 @@ public class MainActivity extends Activity {
                         thumb.setCropToPadding(true);
                         thumb.setBackground(bg(0xffeee9e1,6));
                         thumb.setClipToOutline(true);
-                        LinearLayout.LayoutParams thumbLp=new LinearLayout.LayoutParams(dp(48),dp(48));
+                        LinearLayout.LayoutParams thumbLp=new LinearLayout.LayoutParams(dp(38),dp(38));
                         thumbLp.gravity=Gravity.CENTER_VERTICAL;
                         row.addView(thumb,thumbLp);
                         if(sa.startsWith("http")) loadSmallArtwork(sa,thumb);
                         LinearLayout textCol=new LinearLayout(this);
                         textCol.setOrientation(LinearLayout.VERTICAL);
                         textCol.setPadding(dp(13),0,0,0);
-                        TextView songTitle=label(name,15,0xff20334b);
+                        TextView songTitle=label(name,13,0xff20334b);
                         TextView playingMark=label("▶ 正在播放",11,0xffc78354);
                         playingMark.setGravity(Gravity.CENTER_VERTICAL);
-                        TextView songArtist=label(singer.isEmpty()?"":singer,12,0xff99948b);
+                        TextView songArtist=label(singer.isEmpty()?"":singer,10,0xff99948b);
                         LinearLayout titleLine=new LinearLayout(this);titleLine.setOrientation(LinearLayout.HORIZONTAL);titleLine.setGravity(Gravity.CENTER_VERTICAL);
                         titleLine.addView(songTitle,new LinearLayout.LayoutParams(0,-2,1));
                         if(sid==currentSongId) titleLine.addView(playingMark,new LinearLayout.LayoutParams(-2,-2));
                         textCol.addView(titleLine);
                         LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);
-                        artistLp.topMargin=dp(3);textCol.addView(songArtist,artistLp);
+                        artistLp.topMargin=dp(0);textCol.addView(songArtist,artistLp);
                         row.addView(textCol,new LinearLayout.LayoutParams(0,-2,1));
                         row.setFocusable(true);
                         row.setFocusableInTouchMode(false);
@@ -1404,13 +1402,13 @@ public class MainActivity extends Activity {
                         ImageView thumb=new ImageView(this);
                         thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
                         thumb.setBackground(bg(0xffeee9e1,6));
-                        row.addView(thumb,new LinearLayout.LayoutParams(dp(36),dp(36)));
+                        row.addView(thumb,new LinearLayout.LayoutParams(dp(32),dp(32)));
                         if(art.startsWith("http"))loadSmallArtwork(art,thumb);
                         LinearLayout textCol=new LinearLayout(this);
                         textCol.setOrientation(LinearLayout.VERTICAL);
                         textCol.setPadding(dp(13),0,0,0);
                         LinearLayout titleLine=new LinearLayout(this);titleLine.setOrientation(LinearLayout.HORIZONTAL);titleLine.setGravity(Gravity.CENTER_VERTICAL);
-                        TextView playlistSongTitle=label(sn,14,0xff20334b);
+                        TextView playlistSongTitle=label(sn,13,0xff20334b);
                         titleLine.addView(playlistSongTitle,new LinearLayout.LayoutParams(0,-2,1));
                         if(sid==currentSongId) titleLine.addView(label("▶ 正在播放",11,0xffc78354),new LinearLayout.LayoutParams(-2,-2));
                         textCol.addView(titleLine);
@@ -1427,7 +1425,7 @@ public class MainActivity extends Activity {
                             }
                             return false;
                         });
-                        LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,dp(44));rowLp.bottomMargin=dp(1);
+                        LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,dp(38));rowLp.bottomMargin=0;
                         results.addView(row,rowLp);
                     }
                     playbackState.setText(name+" · "+list.length()+" 首");
@@ -1611,7 +1609,7 @@ public class MainActivity extends Activity {
         if(needsMetadata&&!queueMetadataLoading)enrichQueueMetadata();
         if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;return;}
         queuePanel=new FrameLayout(this);
-        queuePanel.setBackground(bg(0xfffbfaf7,16));
+        GradientDrawable queueSurface=bg(0xffe7e3dc,16);queueSurface.setStroke(dp(1),0xffc8c0b5);queuePanel.setBackground(queueSurface);
         queuePanel.setElevation(dp(18));
         FrameLayout.LayoutParams panelLp=new FrameLayout.LayoutParams(dp(440),dp(390),Gravity.BOTTOM|Gravity.RIGHT);
         panelLp.setMargins(0,0,dp(28),dp(28));
@@ -2201,7 +2199,7 @@ public class MainActivity extends Activity {
         if(right!=null&&right.getBackground()!=null&&right.getBackground().getConstantState()!=null)homeRightBackground=right.getBackground().getConstantState().newDrawable().mutate();
         immersivePlayback = true;
         embeddedContentPage=false;
-        if(getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0)==2)applySmartPalette(panelColor);
+        applyPlaybackSkin(getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0));
         if(loginPanel!=null) loginPanel.setVisibility(View.GONE);
         if(appPanel!=null) appPanel.setVisibility(View.GONE);
         if(playbackNow!=null) playbackNow.setVisibility(View.VISIBLE);
@@ -2223,7 +2221,7 @@ public class MainActivity extends Activity {
         immersivePlayback = false;
         embeddedContentPage=false;
         if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;}
-        if(left!=null&&homeLeftBackground!=null)left.setBackground(homeLeftBackground);
+        if(left!=null){if(homeLeftBackground!=null)left.setBackground(homeLeftBackground);left.setBackgroundColor(panelColor);}
         if(right!=null&&homeRightBackground!=null)right.setBackground(homeRightBackground);
         if(title!=null)title.setTextColor(0xff20334b);
         if(artist!=null)artist.setTextColor(0xffc78354);
