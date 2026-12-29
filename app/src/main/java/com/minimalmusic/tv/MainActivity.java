@@ -354,13 +354,13 @@ public class MainActivity extends Activity {
         TextView previousTrack=label("⏮",16,0xffaaa7a0);
         TextView playPause=label("▶",16,0xffaaa7a0);
         TextView nextTrack=label("⏭",16,0xffaaa7a0);
-        repeatTrackView=label("↻",19,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
+        repeatTrackView=label("↻",21,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
         heartTrackView=label("",17,0xffaaa7a0);
         heartTrackView.setContentDescription("收藏当前歌曲");setFavoriteIcon(false);
         similarRoamView=label("",18,0xffaaa7a0);similarRoamView.setContentDescription("开始相似歌曲漫游");
         DiscIconDrawable discIcon=new DiscIconDrawable();discIcon.setBounds(0,0,dp(22),dp(22));similarRoamView.setCompoundDrawables(discIcon,null,null,null);similarRoamView.setGravity(Gravity.CENTER);
         roamStatusView=label("漫游中",9,0xffc78354);roamStatusView.setVisibility(View.GONE);
-        TextView queueTrack=label("☷",17,0xffaaa7a0);
+        TextView queueTrack=label("",17,0xffaaa7a0);queueTrack.setCompoundDrawables(new QueueListIconDrawable(),null,null,null);queueTrack.setGravity(Gravity.CENTER);
         TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack,heartTrackView,similarRoamView,queueTrack};
         for(int ti=0;ti<transportItems.length;ti++){
             TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);control.setIncludeFontPadding(false);
@@ -503,6 +503,19 @@ public class MainActivity extends Activity {
         }
         @Override public void setAlpha(int a){} @Override public void setColorFilter(android.graphics.ColorFilter f){} @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
         @Override public int getIntrinsicWidth(){return dp(21);} @Override public int getIntrinsicHeight(){return dp(21);}
+    }
+    final class QueueListIconDrawable extends android.graphics.drawable.Drawable {
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        @Override public void draw(Canvas canvas){
+            android.graphics.Rect b=getBounds();float left=b.left+b.width()*.22f,right=b.right-b.width()*.22f;
+            paint.setColor(0xffaaa7a0);paint.setStrokeWidth(Math.max(1.7f,dp(2)));paint.setStrokeCap(Paint.Cap.ROUND);
+            for(int i=0;i<3;i++){float y=b.top+b.height()*(.28f+i*.22f);canvas.drawLine(left,y,right,y,paint);}
+        }
+        @Override public void setAlpha(int alpha){}
+        @Override public void setColorFilter(android.graphics.ColorFilter filter){}
+        @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+        @Override public int getIntrinsicWidth(){return dp(22);}
+        @Override public int getIntrinsicHeight(){return dp(22);}
     }
     final class DiscIconDrawable extends android.graphics.drawable.Drawable {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1394,16 +1407,16 @@ public class MainActivity extends Activity {
                     queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIndex=-1;
                     for(int qi=0;qi<list.length();qi++){JSONObject q=list.optJSONObject(qi);if(q==null)continue;long qid=q.optLong("id");if(qid<=0)continue;String qn=q.optString("name","歌曲");String qaName="";JSONArray qar=q.optJSONArray("ar");if(qar!=null)for(int qj=0;qj<qar.length();qj++){JSONObject qa=qar.optJSONObject(qj);if(qa!=null){if(!qaName.isEmpty())qaName+=" / ";qaName+=qa.optString("name","");}}JSONObject qal=q.optJSONObject("al");queueIds.add(qid);queueNames.add(qn);queueArtists.add(qaName);queueArts.add(qal==null?"":qal.optString("picUrl",""));}
                     // Spotify-style shuffle action at the top of each playlist page.
-                    TextView shuffleButton=label("⤨  随机播放",15,0xffffffff);
+                    TextView shuffleButton=label("⤨  随机播放",13,0xffffffff);
                     shuffleButton.setGravity(Gravity.CENTER);
-                    shuffleButton.setPadding(dp(14),dp(5),dp(14),dp(5));
+                    shuffleButton.setPadding(dp(10),dp(3),dp(10),dp(3));
                     shuffleButton.setBackground(bg(0xffc78354,24));
                     shuffleButton.setFocusable(true);
                     shuffleButton.setClickable(true);
                     applyTvFocus(shuffleButton,false);
                     shuffleButton.setOnClickListener(v -> startShuffleFromCurrentQueue());
-                    LinearLayout.LayoutParams shuffleLp=new LinearLayout.LayoutParams(-2,dp(34));
-                    shuffleLp.topMargin=dp(2);shuffleLp.bottomMargin=dp(4);
+                    LinearLayout.LayoutParams shuffleLp=new LinearLayout.LayoutParams(-2,dp(28));
+                    shuffleLp.topMargin=dp(1);shuffleLp.bottomMargin=dp(3);
                     results.addView(shuffleButton,shuffleLp);
                     for(int i=0;i<list.length();i++){
                         JSONObject song=list.optJSONObject(i);if(song==null)continue;
@@ -1629,7 +1642,7 @@ public class MainActivity extends Activity {
         if(needsMetadata&&!queueMetadataLoading)enrichQueueMetadata();
         if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;return;}
         queuePanel=new FrameLayout(this);
-        GradientDrawable queueSurface=bg(0xff263548,16);queueSurface.setStroke(dp(1),0xff526176);queuePanel.setBackground(queueSurface);
+        GradientDrawable queueSurface=bg(0xff3b4b5e,16);queueSurface.setStroke(dp(1),0xff647386);queuePanel.setBackground(queueSurface);
         queuePanel.setElevation(dp(18));
         FrameLayout.LayoutParams panelLp=new FrameLayout.LayoutParams(dp(440),dp(390),Gravity.BOTTOM|Gravity.RIGHT);
         panelLp.setMargins(0,0,dp(28),dp(28));
@@ -1638,7 +1651,7 @@ public class MainActivity extends Activity {
         content.setPadding(dp(14),dp(12),dp(14),dp(8));
         queuePanel.addView(content,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);
-        TextView headingText=label("当前播放列表  ·  "+queueNames.size()+" 首",15,0xfff7f5f1);
+        TextView headingText=label("当前播放列表  ·  "+queueNames.size()+" 首",15,0xffffffff);
         headingText.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         heading.addView(headingText,new LinearLayout.LayoutParams(0,dp(34),1));
         TextView close=label("收起  ×",12,0xffc78354);close.setGravity(Gravity.CENTER);close.setFocusable(true);close.setClickable(true);
@@ -1651,7 +1664,7 @@ public class MainActivity extends Activity {
         for(int i=0;i<queueNames.size();i++){
             final int position=i;
             LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(6),dp(4),dp(6),dp(4));row.setFocusable(true);row.setClickable(true);row.setBackground(bg(0xff304258,8));
+            row.setPadding(dp(6),dp(4),dp(6),dp(4));row.setFocusable(true);row.setClickable(true);row.setBackground(bg(0xff4a5b70,8));
             ImageView imageView=new ImageView(this);imageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
             imageView.setBackground(bg(0xff526176,6));row.addView(imageView,new LinearLayout.LayoutParams(dp(34),dp(34)));
             String artwork=queueArts.get(i);if(artwork!=null&&!artwork.isEmpty())loadSmallArtwork(artwork,imageView);
