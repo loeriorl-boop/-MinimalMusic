@@ -360,7 +360,6 @@ public class MainActivity extends Activity {
         roamStatusView=label("漫游中",9,0xffc78354);roamStatusView.setVisibility(View.GONE);
         TextView queueTrack=label("☷",20,0xffaaa7a0);
         TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack,heartTrackView,similarRoamView,queueTrack};
-        for(TextView control:transportItems){control.setTextSize(22);control.setGravity(Gravity.CENTER);control.setIncludeFontPadding(false);
         for(int ti=0;ti<transportItems.length;ti++){
             TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);control.setIncludeFontPadding(false);
             control.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));control.setFocusable(true);control.setClickable(true);
