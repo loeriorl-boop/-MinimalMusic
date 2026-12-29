@@ -360,7 +360,7 @@ public class MainActivity extends Activity {
         similarRoamView=label("",18,0xffaaa7a0);similarRoamView.setContentDescription("开始相似歌曲漫游");
         DiscIconDrawable discIcon=new DiscIconDrawable();discIcon.setBounds(0,0,dp(22),dp(22));similarRoamView.setCompoundDrawables(discIcon,null,null,null);similarRoamView.setGravity(Gravity.CENTER);
         roamStatusView=label("漫游中",9,0xffc78354);roamStatusView.setVisibility(View.GONE);
-        TextView queueTrack=label("",17,0xffaaa7a0);queueTrack.setCompoundDrawables(new QueueListIconDrawable(),null,null,null);queueTrack.setGravity(Gravity.CENTER);
+        TextView queueTrack=label("",17,0xffaaa7a0);QueueListIconDrawable queueIcon=new QueueListIconDrawable();queueIcon.setBounds(0,0,dp(22),dp(22));queueTrack.setCompoundDrawables(queueIcon,null,null,null);queueTrack.setGravity(Gravity.CENTER);queueTrack.setMinWidth(dp(28));queueTrack.setContentDescription("当前播放列表");
         TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack,heartTrackView,similarRoamView,queueTrack};
         for(int ti=0;ti<transportItems.length;ti++){
             TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);control.setIncludeFontPadding(false);
@@ -1407,12 +1407,13 @@ public class MainActivity extends Activity {
                     queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIndex=-1;
                     for(int qi=0;qi<list.length();qi++){JSONObject q=list.optJSONObject(qi);if(q==null)continue;long qid=q.optLong("id");if(qid<=0)continue;String qn=q.optString("name","歌曲");String qaName="";JSONArray qar=q.optJSONArray("ar");if(qar!=null)for(int qj=0;qj<qar.length();qj++){JSONObject qa=qar.optJSONObject(qj);if(qa!=null){if(!qaName.isEmpty())qaName+=" / ";qaName+=qa.optString("name","");}}JSONObject qal=q.optJSONObject("al");queueIds.add(qid);queueNames.add(qn);queueArtists.add(qaName);queueArts.add(qal==null?"":qal.optString("picUrl",""));}
                     // Spotify-style shuffle action at the top of each playlist page.
-                    TextView shuffleButton=label("↻  随机播放",11,0xffffffff);
-                     android.text.SpannableString shuffleLabel=new android.text.SpannableString("↻  随机播放");shuffleLabel.setSpan(new android.text.style.RelativeSizeSpan(1.45f),0,1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);shuffleButton.setText(shuffleLabel);
-                    shuffleButton.setGravity(Gravity.CENTER);
-                    shuffleButton.setPadding(dp(7),0,dp(7),0);
-                    shuffleButton.setBackground(bg(0xffc78354,24));
-                    shuffleButton.setFocusable(true);
+                    LinearLayout shuffleButton=new LinearLayout(this);shuffleButton.setOrientation(LinearLayout.HORIZONTAL);shuffleButton.setGravity(Gravity.CENTER);shuffleButton.setPadding(dp(9),0,dp(9),0);
+                     shuffleButton.setBackground(bg(0xffc78354,24));
+                     TextView shuffleIcon=label("↻",14,0xffffffff);shuffleIcon.setGravity(Gravity.CENTER);shuffleIcon.setIncludeFontPadding(false);
+                     TextView shuffleText=label("随机播放",11,0xffffffff);shuffleText.setGravity(Gravity.CENTER);shuffleText.setIncludeFontPadding(false);
+                     shuffleButton.addView(shuffleIcon,new LinearLayout.LayoutParams(-2,-1));
+                     LinearLayout.LayoutParams shuffleTextLp=new LinearLayout.LayoutParams(-2,-1);shuffleTextLp.leftMargin=dp(4);shuffleButton.addView(shuffleText,shuffleTextLp);
+                     shuffleButton.setFocusable(true);
                     shuffleButton.setClickable(true);
                     applyTvFocus(shuffleButton,false);
                     shuffleButton.setOnClickListener(v -> startShuffleFromCurrentQueue());
@@ -2440,7 +2441,7 @@ public class MainActivity extends Activity {
                                     playbackState.setVisibility(View.VISIBLE);
                                     playbackState.setText("播放失败："+androidx.media3.common.PlaybackException.getErrorCodeName(error.errorCode));
                                 }
-                                @Override public void onIsPlayingChanged(boolean playing) { if(playbackState!=null) playbackState.setText(playing?"正在播放":"已暂停"); }
+                                @Override public void onIsPlayingChanged(boolean playing) { if(playbackState!=null) playbackState.setText(playing?"正在播放":"已暂停");playPause.setText(playing?"Ⅱ":"▶");playPause.setContentDescription(playing?"暂停":"播放"); }
                             });
                         }
                         title.setText(name);
