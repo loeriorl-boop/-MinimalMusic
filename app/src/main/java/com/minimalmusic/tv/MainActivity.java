@@ -173,7 +173,7 @@ public class MainActivity extends Activity {
         left.addView(coverFrame,cp);
         cover=new ImageView(this);
         cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        cover.setImageBitmap(sampleCover());
+        cover.setVisibility(View.GONE);
         coverFrame.addView(cover,new FrameLayout.LayoutParams(-1,-1));
         coverFrame.setFocusable(true);coverFrame.setClickable(true);
         coverFrame.setOnClickListener(v->{if(accountUid>0)enterImmersivePlayback();});
@@ -515,17 +515,17 @@ public class MainActivity extends Activity {
         @Override public void setAlpha(int alpha){}
         @Override public void setColorFilter(android.graphics.ColorFilter filter){}
         @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
-        @Override public int getIntrinsicWidth(){return dp(22);}
-        @Override public int getIntrinsicHeight(){return dp(22);}
+        @Override public int getIntrinsicWidth(){return dp(18);}
+        @Override public int getIntrinsicHeight(){return dp(18);}
     }
-    void setRoamIcon(){if(similarRoamView==null)return;DiscIconDrawable icon=new DiscIconDrawable();icon.setBounds(0,0,dp(22),dp(22));similarRoamView.setText(" ");similarRoamView.setCompoundDrawables(icon,null,null,null);similarRoamView.setCompoundDrawablePadding(0);}
+    void setRoamIcon(){if(similarRoamView==null)return;DiscIconDrawable icon=new DiscIconDrawable();icon.setBounds(0,0,dp(18),dp(18));similarRoamView.setText(" ");similarRoamView.setCompoundDrawables(icon,null,null,null);similarRoamView.setCompoundDrawablePadding(0);}
     final class DiscIconDrawable extends android.graphics.drawable.Drawable {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         @Override public void draw(Canvas canvas){
             android.graphics.Rect b=getBounds();float cx=b.exactCenterX(),cy=b.exactCenterY(),r=Math.min(b.width(),b.height())*.43f;
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(Math.max(dp(2.5f),r*.15f));paint.setColor(0xff77766f);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(Math.max(dp(1.8f),r*.14f));paint.setColor(0xffaaa7a0);
             canvas.drawCircle(cx,cy,r,paint);
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(dp(1.6f),r*.10f));paint.setColor(0xff77766f);canvas.drawCircle(cx,cy,r*.13f,paint);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(dp(1.3f),r*.10f));paint.setColor(0xffaaa7a0);canvas.drawCircle(cx,cy,r*.13f,paint);
         }
         @Override public void setAlpha(int alpha){}
         @Override public void setColorFilter(android.graphics.ColorFilter filter){}
@@ -2381,6 +2381,8 @@ public class MainActivity extends Activity {
         refreshFavoriteState(id);
         if(shuffleEnabled) shufflePlayedIds.add(id);
         final int requestToken=++playbackRequestToken;
+        final int coverToken=++artworkRequestToken;
+        if(cover!=null){cover.setImageDrawable(null);cover.setVisibility(View.GONE);}
         playbackState.setText("正在连接歌曲…");
         title.setText(name==null||name.trim().isEmpty()||"未知歌曲".equals(name)?"正在获取歌曲信息":name);
         title.setSingleLine(true);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -2422,6 +2424,8 @@ public class MainActivity extends Activity {
                                     else if(state==Player.STATE_READY) playbackState.setText(player!=null&&player.isPlaying()?"正在播放":"已准备就绪");
                                     else if(state==Player.STATE_ENDED) {
                                         if(playbackState!=null) playbackState.setText("播放结束");
+                                        long endedDuration=player==null?0:player.getDuration();long endedPosition=player==null?0:player.getCurrentPosition();
+                                        if(endedDuration>0&&endedPosition<endedDuration-1500){advancingAfterEnded=false;return;}
                                         if(!advancingAfterEnded) {
                                             advancingAfterEnded=true;
                                             if(repeatMode==Player.REPEAT_MODE_ONE) {
@@ -2511,7 +2515,7 @@ public class MainActivity extends Activity {
                 Bitmap b;
                 try(InputStream in=c.getInputStream()) { b=BitmapFactory.decodeStream(in,null,options); }
                 finally { c.disconnect(); }
-                if(b!=null) runOnUiThread(() -> { if(request!=artworkRequestToken)return; cover.setImageBitmap(b); extractColor(b); });
+                if(b!=null) runOnUiThread(() -> { if(request!=artworkRequestToken)return; cover.setImageBitmap(b);cover.setVisibility(View.VISIBLE); extractColor(b); });
             } catch(Exception ignored) { }
         });
     }
