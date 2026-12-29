@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
     private boolean shuffleEnabled = false;
     private final java.util.HashSet<Long> shufflePlayedIds = new java.util.HashSet<>();
     private long currentArtistId=0, currentAlbumId=0;
-    private TextView playbackState;
+    private TextView playbackState, playPauseView;
     private SeekBar playbackProgress;
     private TextView playbackElapsed, playbackDuration, playbackStereo;
     private boolean userSeekingPlayback = false;
@@ -353,7 +353,7 @@ public class MainActivity extends Activity {
         p=new LinearLayout.LayoutParams(-1,dp(32));
         playbackControls.addView(transport,p);
         TextView previousTrack=label("⏮",16,0xffaaa7a0);
-        TextView playPause=label("▶",16,0xffaaa7a0);
+        TextView playPause=label("▶",16,0xffaaa7a0);playPauseView=playPause;
         TextView nextTrack=label("⏭",16,0xffaaa7a0);
         repeatTrackView=label("↻",21,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
         heartTrackView=label("",17,0xffaaa7a0);
@@ -2448,7 +2448,7 @@ public class MainActivity extends Activity {
                                     playbackState.setVisibility(View.VISIBLE);
                                     playbackState.setText("播放失败："+androidx.media3.common.PlaybackException.getErrorCodeName(error.errorCode));
                                 }
-                                @Override public void onIsPlayingChanged(boolean playing) { if(playbackState!=null) playbackState.setText(playing?"正在播放":"已暂停");playPause.setText(playing?"Ⅱ":"▶");playPause.setContentDescription(playing?"暂停":"播放"); }
+                                @Override public void onIsPlayingChanged(boolean playing) { if(playbackState!=null) playbackState.setText(playing?"正在播放":"已暂停");if(playPauseView!=null){playPauseView.setText(playing?"Ⅱ":"▶");playPauseView.setContentDescription(playing?"暂停":"播放");} }
                             });
                         }
                         title.setText(name);
