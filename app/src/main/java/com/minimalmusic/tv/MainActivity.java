@@ -523,9 +523,9 @@ public class MainActivity extends Activity {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         @Override public void draw(Canvas canvas){
             android.graphics.Rect b=getBounds();float cx=b.exactCenterX(),cy=b.exactCenterY(),r=Math.min(b.width(),b.height())*.43f;
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(Math.max(1.8f,r*.105f));paint.setColor(0xff9b9a94);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(Math.max(dp(2.8f),r*.17f));paint.setColor(0xfff7f5f1);
             canvas.drawCircle(cx,cy,r,paint);
-            paint.setStyle(Paint.Style.FILL);canvas.drawCircle(cx,cy,r*.115f,paint);
+            paint.setStyle(Paint.Style.FILL);paint.setColor(0xfff7f5f1);canvas.drawCircle(cx,cy,r*.13f,paint);
         }
         @Override public void setAlpha(int alpha){}
         @Override public void setColorFilter(android.graphics.ColorFilter filter){}
@@ -1675,7 +1675,7 @@ public class MainActivity extends Activity {
             String artwork=queueArts.get(i);if(artwork!=null&&!artwork.isEmpty())loadSmallArtwork(artwork,imageView);
             LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);labels.setPadding(dp(10),0,0,0);
             boolean playing=i==queueIndex||queueIds.get(i)==currentSongId;
-            TextView queueTitle=label((playing?"♫  ":"")+queueNames.get(i),13,playing?0xffffd2a8:0xff182a40);
+            TextView queueTitle=label((playing?"♫  ":"")+queueNames.get(i),13,playing?0xff76513b:0xff182a40);
             queueTitle.setMaxLines(1);queueTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
             labels.addView(queueTitle);
             TextView queueArtist=label(queueArtists.get(i),11,0xff34465b);queueArtist.setMaxLines(1);queueArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(queueArtist);
@@ -2097,7 +2097,7 @@ public class MainActivity extends Activity {
     }
     void stopSimilarRoamAndRestore(){
         modeRequestToken++;
-        similarRoamEnabled=false;if(similarRoamView!=null){similarRoamView.setText("");similarRoamView.setContentDescription("开始相似歌曲漫游");}
+        similarRoamEnabled=false;if(similarRoamView!=null){setRoamIcon();similarRoamView.setContentDescription("开始相似歌曲漫游");}
         if(roamStatusView!=null)roamStatusView.setVisibility(View.GONE);
         queueIds.clear();queueIds.addAll(roamSavedIds);queueNames.clear();queueNames.addAll(roamSavedNames);queueArtists.clear();queueArtists.addAll(roamSavedArtists);queueArts.clear();queueArts.addAll(roamSavedArts);
         queueIndex=roamSavedIndex;int pos=queueIds.indexOf(roamSavedSongId);if(pos>=0)queueIndex=pos;
