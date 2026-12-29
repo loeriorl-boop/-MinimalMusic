@@ -350,20 +350,20 @@ public class MainActivity extends Activity {
         transport.setGravity(Gravity.CENTER);
         p=new LinearLayout.LayoutParams(-1,dp(32));p.topMargin=dp(3);p.bottomMargin=dp(2);
         playbackControls.addView(transport,p);
-        TextView previousTrack=label("|◀◀",22,0xffaaa7a0);previousTrack.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
-        TextView playPause=label("▶",22,0xffaaa7a0);playPause.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
-        TextView nextTrack=label("▶▶|",22,0xffaaa7a0);nextTrack.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
-        repeatTrackView=label("⇥",22,0xffaaa7a0);repeatTrackView.setTypeface(Typeface.create("sans-serif",Typeface.BOLD)); TextView repeatTrack=repeatTrackView;
-        heartTrackView=label("♡",25,0xffaaa7a0);heartTrackView.setTypeface(Typeface.create("serif",Typeface.NORMAL));
+        TextView previousTrack=label("⏮",16,0xffaaa7a0);
+        TextView playPause=label("▶",16,0xffaaa7a0);
+        TextView nextTrack=label("⏭",16,0xffaaa7a0);
+        repeatTrackView=label("↻",19,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
+        heartTrackView=label("♡",17,0xffaaa7a0);
         heartTrackView.setContentDescription("收藏当前歌曲");
-        similarRoamView=label("◎",22,0xffaaa7a0);similarRoamView.setContentDescription("开始相似歌曲漫游");
+        similarRoamView=label("◎",18,0xffaaa7a0);similarRoamView.setContentDescription("开始相似歌曲漫游");
         roamStatusView=label("漫游中",9,0xffc78354);roamStatusView.setVisibility(View.GONE);
-        TextView queueTrack=label("☷",20,0xffaaa7a0);
+        TextView queueTrack=label("☷",17,0xffaaa7a0);
         TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack,heartTrackView,similarRoamView,queueTrack};
         for(int ti=0;ti<transportItems.length;ti++){
             TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);control.setIncludeFontPadding(false);
-            control.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));control.setTextSize(22);control.setFocusable(true);control.setClickable(true);
-            control.setPadding(0,0,0,0);control.setMinWidth(dp(42));control.setMinimumWidth(dp(42));
+            control.setFocusable(true);control.setClickable(true);
+            control.setPadding(0,0,0,0);control.setMinWidth(dp(36));control.setMinimumWidth(dp(36));
             control.setOnFocusChangeListener((v,focused)->{
                 ((TextView)v).setTextColor(focused?0xffc78354:0xffaaa7a0);
                 v.setBackground(focused?bg(0xffffeadb,6):bg(0x00000000,6));
@@ -1472,7 +1472,7 @@ public class MainActivity extends Activity {
         String[] descriptions={"顺序播放","列表循环","单曲循环","当前列表随机播放","网易云心动模式"};
         int mode=Math.max(0,Math.min(4,playbackModeIndex));
         if(repeatTrackView!=null){
-            repeatTrackView.setText(icons[mode]);repeatTrackView.setTextSize(22);
+            repeatTrackView.setText(icons[mode]);repeatTrackView.setTextSize(19);
             repeatTrackView.setTextColor(mode==4?0xffe34b55:0xffaaa7a0);
             if(modeCaptionView!=null)modeCaptionView.setText(descriptions[mode]);
             repeatTrackView.setContentDescription("播放模式："+descriptions[mode]+"；按下切换");
@@ -2025,7 +2025,7 @@ public class MainActivity extends Activity {
         if(saveOriginal)savePreRoamQueue();
         similarRoamEnabled=true;heartModeEnabled=false;shuffleEnabled=false;repeatMode=Player.REPEAT_MODE_OFF;
         if(player!=null)player.setRepeatMode(Player.REPEAT_MODE_OFF);
-        if(similarRoamView!=null){similarRoamView.setText("◎");similarRoamView.setContentDescription("漫游已开启，再按可重新选择起点或关闭");}
+        if(similarRoamView!=null){similarRoamView.setText("◉");similarRoamView.setContentDescription("漫游已开启，再按可重新选择起点或关闭");}
         if(roamStatusView!=null)roamStatusView.setVisibility(View.VISIBLE);
         if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("正在寻找相似歌曲…");fetchSimilarRoamBatch(seed,true);
     }
@@ -2038,7 +2038,7 @@ public class MainActivity extends Activity {
     }
     void fetchSimilarRoamBatch(long seed,boolean firstBatch){
         io.execute(()->{try{JSONObject response=get(apiBase+"/simi/song?id="+seed+"&limit=30");JSONArray songs=response.optJSONArray("songs");if(songs==null||songs.length()==0)throw new Exception("no similar songs");runOnUiThread(()->{if(!similarRoamEnabled)return;setSearchQueue(songs,0);playbackState.setText(firstBatch?"相似歌曲漫游已开始":"漫游已为你接上下一组相似歌曲");});}
-        catch(Exception e){runOnUiThread(()->{similarRoamEnabled=false;if(similarRoamView!=null)similarRoamView.setText("⦿");playbackState.setText("相似歌曲漫游暂不可用："+exceptionSummary(e));});}});
+        catch(Exception e){runOnUiThread(()->{similarRoamEnabled=false;if(similarRoamView!=null)similarRoamView.setText("◉");playbackState.setText("相似歌曲漫游暂不可用："+exceptionSummary(e));});}});
     }
     void loadMoreSimilarRoamSongs(){if(!similarRoamEnabled)return;long seed=currentSongId();if(seed<=0){similarRoamEnabled=false;return;}playbackState.setText("正在继续探索相似歌曲…");fetchSimilarRoamBatch(seed,false);}
     void playSimilarSongs(){startSimilarRoam(true);}
