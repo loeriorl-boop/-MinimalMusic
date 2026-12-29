@@ -489,7 +489,7 @@ public class MainActivity extends Activity {
     void setFavoriteIcon(boolean filled){
         if(heartTrackView==null)return;
         HeartIconDrawable icon=new HeartIconDrawable(filled,filled?0xffe34b55:0xffaaa7a0);
-        icon.setBounds(0,0,dp(21),dp(21));heartTrackView.setText("");heartTrackView.setCompoundDrawables(icon,null,null,null);
+        icon.setBounds(0,0,dp(19),dp(19));heartTrackView.setText("");heartTrackView.setCompoundDrawables(icon,null,null,null);
     }
     final class HeartIconDrawable extends android.graphics.drawable.Drawable {
         private final boolean filled;private final int color;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -503,7 +503,7 @@ public class MainActivity extends Activity {
             p.setColor(color);p.setStyle(filled?Paint.Style.FILL:Paint.Style.STROKE);p.setStrokeWidth(dp(1.7f));p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);c.drawPath(path,p);
         }
         @Override public void setAlpha(int a){} @Override public void setColorFilter(android.graphics.ColorFilter f){} @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
-        @Override public int getIntrinsicWidth(){return dp(21);} @Override public int getIntrinsicHeight(){return dp(21);}
+        @Override public int getIntrinsicWidth(){return dp(19);} @Override public int getIntrinsicHeight(){return dp(19);}
     }
     final class QueueListIconDrawable extends android.graphics.drawable.Drawable {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -518,14 +518,14 @@ public class MainActivity extends Activity {
         @Override public int getIntrinsicWidth(){return dp(22);}
         @Override public int getIntrinsicHeight(){return dp(22);}
     }
-    void setRoamIcon(){if(similarRoamView==null)return;DiscIconDrawable icon=new DiscIconDrawable();icon.setBounds(0,0,dp(25),dp(25));similarRoamView.setText(" ");similarRoamView.setCompoundDrawables(icon,null,null,null);similarRoamView.setCompoundDrawablePadding(0);}
+    void setRoamIcon(){if(similarRoamView==null)return;DiscIconDrawable icon=new DiscIconDrawable();icon.setBounds(0,0,dp(22),dp(22));similarRoamView.setText(" ");similarRoamView.setCompoundDrawables(icon,null,null,null);similarRoamView.setCompoundDrawablePadding(0);}
     final class DiscIconDrawable extends android.graphics.drawable.Drawable {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         @Override public void draw(Canvas canvas){
             android.graphics.Rect b=getBounds();float cx=b.exactCenterX(),cy=b.exactCenterY(),r=Math.min(b.width(),b.height())*.43f;
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(Math.max(dp(2.8f),r*.17f));paint.setColor(0xfff7f5f1);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(Math.max(dp(2.5f),r*.15f));paint.setColor(0xff77766f);
             canvas.drawCircle(cx,cy,r,paint);
-            paint.setStyle(Paint.Style.FILL);paint.setColor(0xfff7f5f1);canvas.drawCircle(cx,cy,r*.13f,paint);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(dp(1.6f),r*.10f));paint.setColor(0xff77766f);canvas.drawCircle(cx,cy,r*.13f,paint);
         }
         @Override public void setAlpha(int alpha){}
         @Override public void setColorFilter(android.graphics.ColorFilter filter){}
