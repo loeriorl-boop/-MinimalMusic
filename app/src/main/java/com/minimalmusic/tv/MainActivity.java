@@ -355,8 +355,8 @@ public class MainActivity extends Activity {
         TextView playPause=label("▶",16,0xffaaa7a0);
         TextView nextTrack=label("⏭",16,0xffaaa7a0);
         repeatTrackView=label("↻",19,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
-        heartTrackView=label("♡",17,0xffaaa7a0);
-        heartTrackView.setContentDescription("收藏当前歌曲");
+        heartTrackView=label("",17,0xffaaa7a0);
+        heartTrackView.setContentDescription("收藏当前歌曲");setFavoriteIcon(false);
         similarRoamView=label("",18,0xffaaa7a0);similarRoamView.setContentDescription("开始相似歌曲漫游");
         DiscIconDrawable discIcon=new DiscIconDrawable();discIcon.setBounds(0,0,dp(22),dp(22));similarRoamView.setCompoundDrawables(discIcon,null,null,null);similarRoamView.setGravity(Gravity.CENTER);
         roamStatusView=label("漫游中",9,0xffc78354);roamStatusView.setVisibility(View.GONE);
@@ -484,6 +484,25 @@ public class MainActivity extends Activity {
         if(coverFrame!=null)coverFrame.setVisibility(login?View.GONE:View.VISIBLE);
         if(loginPanel!=null)loginPanel.setVisibility(login?View.VISIBLE:View.GONE);
         if(appPanel!=null)appPanel.setVisibility(login?View.GONE:View.VISIBLE);
+    }
+    void setFavoriteIcon(boolean filled){
+        if(heartTrackView==null)return;
+        HeartIconDrawable icon=new HeartIconDrawable(filled,filled?0xffe34b55:0xffaaa7a0);
+        icon.setBounds(0,0,dp(21),dp(21));heartTrackView.setText("");heartTrackView.setCompoundDrawables(icon,null,null,null);
+    }
+    final class HeartIconDrawable extends android.graphics.drawable.Drawable {
+        private final boolean filled;private final int color;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        HeartIconDrawable(boolean filled,int color){this.filled=filled;this.color=color;}
+        @Override public void draw(Canvas c){
+            android.graphics.Rect b=getBounds();float w=b.width(),h=b.height();Path path=new Path();
+            path.moveTo(w*.5f,h*.88f);path.cubicTo(w*.42f,h*.80f,w*.08f,h*.52f,w*.08f,h*.30f);
+            path.cubicTo(w*.08f,h*.08f,w*.36f,h*.02f,w*.5f,h*.22f);
+            path.cubicTo(w*.64f,h*.02f,w*.92f,h*.08f,w*.92f,h*.30f);
+            path.cubicTo(w*.92f,h*.52f,w*.58f,h*.80f,w*.5f,h*.88f);path.close();
+            p.setColor(color);p.setStyle(filled?Paint.Style.FILL:Paint.Style.STROKE);p.setStrokeWidth(dp(1.7f));p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);c.drawPath(path,p);
+        }
+        @Override public void setAlpha(int a){} @Override public void setColorFilter(android.graphics.ColorFilter f){} @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+        @Override public int getIntrinsicWidth(){return dp(21);} @Override public int getIntrinsicHeight(){return dp(21);}
     }
     final class DiscIconDrawable extends android.graphics.drawable.Drawable {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -657,19 +676,20 @@ public class MainActivity extends Activity {
     }
     void extractColor(Bitmap b) {
         if(b==null||b.getWidth()<1||b.getHeight()<1)return;
-        long r=0,g=0,bl=0,n=0;
-        int step=Math.max(2,Math.min(b.getWidth(),b.getHeight())/48);
-        int x0=b.getWidth()/10,x1=b.getWidth()*9/10,y0=b.getHeight()/10,y1=b.getHeight()*9/10;
+        int[] bins=new int[4096];long[] red=new long[4096],green=new long[4096],blue=new long[4096];
+        int step=Math.max(1,Math.min(b.getWidth(),b.getHeight())/96),x0=b.getWidth()/12,x1=b.getWidth()*11/12,y0=b.getHeight()/12,y1=b.getHeight()*11/12;
         for(int y=y0;y<y1;y+=step)for(int x=x0;x<x1;x+=step){
-            int c=b.getPixel(x,y);float[] hsv=new float[3];Color.colorToHSV(c,hsv);
-            if(hsv[2]<0.10f)continue;
-            float weight=0.55f+hsv[1]*0.9f;
-            r+=(long)(Color.red(c)*weight);g+=(long)(Color.green(c)*weight);bl+=(long)(Color.blue(c)*weight);n+=(long)(weight*100);
+            int c=b.getPixel(x,y);float[] hsv=new float[3];Color.colorToHSV(c,hsv);if(hsv[2]<.12f)continue;
+            int rr=Color.red(c),gg=Color.green(c),bb=Color.blue(c),key=((rr>>4)<<8)|((gg>>4)<<4)|(bb>>4);
+            bins[key]++;red[key]+=rr;green[key]+=gg;blue[key]+=bb;
         }
-        if(n==0)return;
-        panelColor=Color.rgb((int)Math.max(0,Math.min(255,r*100/n)),(int)Math.max(0,Math.min(255,g*100/n)),(int)Math.max(0,Math.min(255,bl*100/n)));
+        int best=-1;double bestScore=-1;
+        for(int i=0;i<bins.length;i++)if(bins[i]>0){int avgR=(int)(red[i]/bins[i]),avgG=(int)(green[i]/bins[i]),avgB=(int)(blue[i]/bins[i]);float[] hsv=new float[3];Color.colorToHSV(Color.rgb(avgR,avgG,avgB),hsv);double score=bins[i]*(.35+hsv[1]*1.65)*(hsv[2]<.22?.35:1.0);if(score>bestScore){bestScore=score;best=i;}}
+        if(best<0)return;
+        int rr=(int)(red[best]/bins[best]),gg=(int)(green[best]/bins[best]),bb=(int)(blue[best]/bins[best]);
+        panelColor=Color.rgb(rr,gg,bb);
+        if(left!=null&&!immersivePlayback)left.setBackgroundColor(panelColor);
         if(immersivePlayback)applyPlaybackSkin(getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0));
-        else if(left!=null)left.setBackgroundColor(panelColor);
     }
     String apiError(JSONObject response) {
         String message=response.optString("message",response.optString("msg",""));
@@ -1259,7 +1279,7 @@ public class MainActivity extends Activity {
                         LinearLayout row=new LinearLayout(this);
                         row.setOrientation(LinearLayout.HORIZONTAL);
                         row.setGravity(Gravity.CENTER_VERTICAL);
-                        row.setPadding(dp(7),dp(1),dp(7),dp(1));
+                        row.setPadding(dp(6),0,dp(6),0);
                         row.setBackground(bg(0x00000000,8));
                         ImageView thumb=new ImageView(this);
                         thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -1267,17 +1287,17 @@ public class MainActivity extends Activity {
                         thumb.setCropToPadding(true);
                         thumb.setBackground(bg(0xffeee9e1,6));
                         thumb.setClipToOutline(true);
-                        LinearLayout.LayoutParams thumbLp=new LinearLayout.LayoutParams(dp(38),dp(38));
+                        LinearLayout.LayoutParams thumbLp=new LinearLayout.LayoutParams(dp(32),dp(32));
                         thumbLp.gravity=Gravity.CENTER_VERTICAL;
                         row.addView(thumb,thumbLp);
                         if(sa.startsWith("http")) loadSmallArtwork(sa,thumb);
                         LinearLayout textCol=new LinearLayout(this);
                         textCol.setOrientation(LinearLayout.VERTICAL);
                         textCol.setPadding(dp(13),0,0,0);
-                        TextView songTitle=label(name,13,0xff20334b);
+                        TextView songTitle=label(name,12,0xff20334b);
                         TextView playingMark=label("▶ 正在播放",11,0xffc78354);
                         playingMark.setGravity(Gravity.CENTER_VERTICAL);
-                        TextView songArtist=label(singer.isEmpty()?"":singer,10,0xff99948b);
+                        TextView songArtist=label(singer.isEmpty()?"":singer,9,0xff99948b);
                         LinearLayout titleLine=new LinearLayout(this);titleLine.setOrientation(LinearLayout.HORIZONTAL);titleLine.setGravity(Gravity.CENTER_VERTICAL);
                         titleLine.addView(songTitle,new LinearLayout.LayoutParams(0,-2,1));
                         if(sid==currentSongId) titleLine.addView(playingMark,new LinearLayout.LayoutParams(-2,-2));
@@ -1302,8 +1322,8 @@ public class MainActivity extends Activity {
                             }
                             return false;
                         });
-                        LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,-2);
-                        rowLp.bottomMargin=dp(1);
+                        LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,dp(36));
+                        rowLp.bottomMargin=0;
                         results.addView(row,rowLp);
                     }
                     playbackState.setText(label+" · "+items.length()+" 项");
@@ -1508,7 +1528,7 @@ public class MainActivity extends Activity {
         int next=(playbackModeIndex+(direction>=0?1:4))%5;
         if(heartModeEnabled && next!=4){
             heartModeEnabled=false;
-            if(heartTrackView!=null)heartTrackView.setText("♡");
+            if(heartTrackView!=null)setFavoriteIcon(false);
         }
         playbackModeIndex=next;
         if(next==4){
@@ -1609,7 +1629,7 @@ public class MainActivity extends Activity {
         if(needsMetadata&&!queueMetadataLoading)enrichQueueMetadata();
         if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;return;}
         queuePanel=new FrameLayout(this);
-        GradientDrawable queueSurface=bg(0xffe7e3dc,16);queueSurface.setStroke(dp(1),0xffc8c0b5);queuePanel.setBackground(queueSurface);
+        GradientDrawable queueSurface=bg(0xff263548,16);queueSurface.setStroke(dp(1),0xff526176);queuePanel.setBackground(queueSurface);
         queuePanel.setElevation(dp(18));
         FrameLayout.LayoutParams panelLp=new FrameLayout.LayoutParams(dp(440),dp(390),Gravity.BOTTOM|Gravity.RIGHT);
         panelLp.setMargins(0,0,dp(28),dp(28));
@@ -1618,7 +1638,7 @@ public class MainActivity extends Activity {
         content.setPadding(dp(14),dp(12),dp(14),dp(8));
         queuePanel.addView(content,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);
-        TextView headingText=label("当前播放列表  ·  "+queueNames.size()+" 首",15,0xff20334b);
+        TextView headingText=label("当前播放列表  ·  "+queueNames.size()+" 首",15,0xfff7f5f1);
         headingText.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         heading.addView(headingText,new LinearLayout.LayoutParams(0,dp(34),1));
         TextView close=label("收起  ×",12,0xffc78354);close.setGravity(Gravity.CENTER);close.setFocusable(true);close.setClickable(true);
@@ -1631,16 +1651,16 @@ public class MainActivity extends Activity {
         for(int i=0;i<queueNames.size();i++){
             final int position=i;
             LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(7),dp(7),dp(7),dp(7));row.setFocusable(true);row.setClickable(true);
+            row.setPadding(dp(6),dp(4),dp(6),dp(4));row.setFocusable(true);row.setClickable(true);row.setBackground(bg(0xff304258,8));
             ImageView imageView=new ImageView(this);imageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            imageView.setBackground(bg(0xffeee9e1,6));row.addView(imageView,new LinearLayout.LayoutParams(dp(38),dp(38)));
+            imageView.setBackground(bg(0xff526176,6));row.addView(imageView,new LinearLayout.LayoutParams(dp(34),dp(34)));
             String artwork=queueArts.get(i);if(artwork!=null&&!artwork.isEmpty())loadSmallArtwork(artwork,imageView);
             LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);labels.setPadding(dp(10),0,0,0);
             boolean playing=i==queueIndex||queueIds.get(i)==currentSongId;
-            TextView queueTitle=label((playing?"♫  ":"")+queueNames.get(i),13,playing?0xffc78354:0xff20334b);
+            TextView queueTitle=label((playing?"♫  ":"")+queueNames.get(i),13,playing?0xffffbd83:0xfff7f5f1);
             queueTitle.setMaxLines(1);queueTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
             labels.addView(queueTitle);
-            TextView queueArtist=label(queueArtists.get(i),11,0xff99948b);queueArtist.setMaxLines(1);queueArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(queueArtist);
+            TextView queueArtist=label(queueArtists.get(i),11,0xffc0c8d2);queueArtist.setMaxLines(1);queueArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(queueArtist);
             row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
             applyTvFocus(row,false);
             row.setOnLongClickListener(v->{showSongQueueActions(queueIds.get(position),queueNames.get(position),queueArtists.get(position),queueArts.get(position));return true;});
@@ -2074,7 +2094,7 @@ public class MainActivity extends Activity {
             boolean liked=false;
             if(ids!=null)for(int i=0;i<ids.length();i++){Object value=ids.opt(i);long found=value instanceof JSONObject?((JSONObject)value).optLong("id"):ids.optLong(i);if(found==songId){liked=true;break;}}
             final boolean state=liked;
-            runOnUiThread(()->{if(currentSongId==songId){currentSongFavorited=state;if(heartTrackView!=null){heartTrackView.setText(state?"♥":"♡");heartTrackView.setContentDescription(state?"已收藏，点击取消收藏":"未收藏，点击收藏");}}});
+            runOnUiThread(()->{if(currentSongId==songId){currentSongFavorited=state;if(heartTrackView!=null){setFavoriteIcon(state);heartTrackView.setContentDescription(state?"已收藏，点击取消收藏":"未收藏，点击收藏");}}});
         }catch(Exception ignored){}});
     }
     void toggleFavoriteCurrentSong(){
@@ -2083,7 +2103,7 @@ public class MainActivity extends Activity {
         io.execute(()->{try{
             JSONObject result=get(apiBase+"/like?id="+id+"&like="+(target?"true":"false"));
             boolean ok=result.optInt("code",0)==200;
-            runOnUiThread(()->{favoriteRequestPending=false;if(ok){currentSongFavorited=target;if(heartTrackView!=null){heartTrackView.setText(target?"♥":"♡");heartTrackView.setContentDescription(target?"已收藏，点击取消收藏":"未收藏，点击收藏");}playbackState.setText(target?"已收藏到我喜欢的":"已从我喜欢的移除");}else playbackState.setText("收藏操作失败："+result.optString("message","网易云未接受请求"));});
+            runOnUiThread(()->{favoriteRequestPending=false;if(ok){currentSongFavorited=target;if(heartTrackView!=null){setFavoriteIcon(target);heartTrackView.setContentDescription(target?"已收藏，点击取消收藏":"未收藏，点击收藏");}playbackState.setText(target?"已收藏到我喜欢的":"已从我喜欢的移除");}else playbackState.setText("收藏操作失败："+result.optString("message","网易云未接受请求"));});
         }catch(Exception e){runOnUiThread(()->{favoriteRequestPending=false;playbackState.setText("收藏操作失败："+exceptionSummary(e));});}});
     }
     void showCurrentLyrics() {
