@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     private boolean currentSongFavorited = false;
     private boolean queueMetadataLoading = false;
     private volatile int playbackRequestToken = 0;
+    private volatile int artworkRequestToken = 0;
     private boolean currentIsPodcast = false;
     private long currentPodcastRadioId = 0;
     private long currentPodcastProgramId = 0;
@@ -356,7 +357,8 @@ public class MainActivity extends Activity {
         repeatTrackView=label("↻",19,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
         heartTrackView=label("♡",17,0xffaaa7a0);
         heartTrackView.setContentDescription("收藏当前歌曲");
-        similarRoamView=label("◎",18,0xffaaa7a0);similarRoamView.setContentDescription("开始相似歌曲漫游");
+        similarRoamView=label("",18,0xffaaa7a0);similarRoamView.setContentDescription("开始相似歌曲漫游");
+        DiscIconDrawable discIcon=new DiscIconDrawable();discIcon.setBounds(0,0,dp(22),dp(22));similarRoamView.setCompoundDrawables(discIcon,null,null,null);similarRoamView.setGravity(Gravity.CENTER);
         roamStatusView=label("漫游中",9,0xffc78354);roamStatusView.setVisibility(View.GONE);
         TextView queueTrack=label("☷",17,0xffaaa7a0);
         TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack,heartTrackView,similarRoamView,queueTrack};
@@ -482,6 +484,23 @@ public class MainActivity extends Activity {
         if(coverFrame!=null)coverFrame.setVisibility(login?View.GONE:View.VISIBLE);
         if(loginPanel!=null)loginPanel.setVisibility(login?View.VISIBLE:View.GONE);
         if(appPanel!=null)appPanel.setVisibility(login?View.GONE:View.VISIBLE);
+    }
+    final class DiscIconDrawable extends android.graphics.drawable.Drawable {
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        @Override public void draw(Canvas canvas){
+            android.graphics.Rect b=getBounds();float cx=b.exactCenterX(),cy=b.exactCenterY(),r=Math.min(b.width(),b.height())*.46f;
+            int save=canvas.saveLayer(b.left,b.top,b.right,b.bottom,null);
+            paint.setStyle(Paint.Style.FILL);paint.setColor(0xffaaa7a0);canvas.drawCircle(cx,cy,r,paint);
+            paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));canvas.drawCircle(cx,cy,r*.27f,paint);paint.setXfermode(null);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1.2f,r*.075f));paint.setColor(0xfff7f5f1);canvas.drawCircle(cx,cy,r*.48f,paint);
+            paint.setStyle(Paint.Style.FILL);paint.setColor(0xfff7f5f1);canvas.drawCircle(cx,cy,r*.105f,paint);
+            canvas.restoreToCount(save);
+        }
+        @Override public void setAlpha(int alpha){}
+        @Override public void setColorFilter(android.graphics.ColorFilter filter){}
+        @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+        @Override public int getIntrinsicWidth(){return dp(22);}
+        @Override public int getIntrinsicHeight(){return dp(22);}
     }
     Bitmap sampleCover() {
         Bitmap b=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888);
@@ -640,11 +659,18 @@ public class MainActivity extends Activity {
         }
     }
     void extractColor(Bitmap b) {
+        if(b==null||b.getWidth()<1||b.getHeight()<1)return;
         long r=0,g=0,bl=0,n=0;
-        for(int y=0;y<b.getHeight();y+=8) for(int x=0;x<b.getWidth();x+=8) { int c=b.getPixel(x,y); r+=Color.red(c);g+=Color.green(c);bl+=Color.blue(c);n++; }
+        int step=Math.max(2,Math.min(b.getWidth(),b.getHeight())/48);
+        int x0=b.getWidth()/10,x1=b.getWidth()*9/10,y0=b.getHeight()/10,y1=b.getHeight()*9/10;
+        for(int y=y0;y<y1;y+=step)for(int x=x0;x<x1;x+=step){
+            int c=b.getPixel(x,y);float[] hsv=new float[3];Color.colorToHSV(c,hsv);
+            if(hsv[2]<0.10f)continue;
+            float weight=0.55f+hsv[1]*0.9f;
+            r+=(long)(Color.red(c)*weight);g+=(long)(Color.green(c)*weight);bl+=(long)(Color.blue(c)*weight);n+=(long)(weight*100);
+        }
         if(n==0)return;
-        panelColor=Color.rgb((int)(r/n),(int)(g/n),(int)(bl/n));
-        // Album artwork only updates the selected playback skin while the player page is visible.
+        panelColor=Color.rgb((int)Math.max(0,Math.min(255,r*100/n)),(int)Math.max(0,Math.min(255,g*100/n)),(int)Math.max(0,Math.min(255,bl*100/n)));
         if(immersivePlayback)applyPlaybackSkin(getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0));
     }
     String apiError(JSONObject response) {
@@ -2433,6 +2459,7 @@ public class MainActivity extends Activity {
         });
     }
     void loadArtwork(String address) {
+        final int request=++artworkRequestToken;
         io.execute(() -> {
             try {
                 HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
@@ -2442,7 +2469,7 @@ public class MainActivity extends Activity {
                 Bitmap b;
                 try(InputStream in=c.getInputStream()) { b=BitmapFactory.decodeStream(in,null,options); }
                 finally { c.disconnect(); }
-                if(b!=null) runOnUiThread(() -> { cover.setImageBitmap(b); extractColor(b); });
+                if(b!=null) runOnUiThread(() -> { if(request!=artworkRequestToken)return; cover.setImageBitmap(b); extractColor(b); });
             } catch(Exception ignored) { }
         });
     }
