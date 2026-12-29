@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     private boolean similarRoamEnabled = false;
     private boolean favoriteRequestPending = false;
     private boolean currentSongFavorited = false;
+    private boolean queueMetadataLoading = false;
     private volatile int playbackRequestToken = 0;
     private boolean currentIsPodcast = false;
     private long currentPodcastRadioId = 0;
@@ -40,7 +41,7 @@ public class MainActivity extends Activity {
     private final java.util.ArrayList<Long> queuePodcastProgramIds = new java.util.ArrayList<>();
     private String currentPodcastName = "", currentPodcastHost = "";
     private boolean podcastSearchMode = false;
-    private TextView similarRoamView, roamStatusView;
+    private TextView similarRoamView, roamStatusView, modeCaptionView;
     private TextView playlistsTabView, podcastsTabView;
     private boolean podcastTabSelected = false;
     private final java.util.ArrayList<Long> roamSavedIds = new java.util.ArrayList<>();
@@ -199,6 +200,7 @@ public class MainActivity extends Activity {
             displaySerif=Typeface.create("serif",Typeface.NORMAL);
         }
         title.setTypeface(displaySerif,Typeface.NORMAL);
+        title.setSingleLine(true);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setHorizontallyScrolling(true);
         title.setIncludeFontPadding(false);
         title.setMaxLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -351,13 +353,14 @@ public class MainActivity extends Activity {
         TextView previousTrack=label("◁|",17,0xffaaa7a0);
         TextView playPause=label("▷",18,0xffaaa7a0);
         TextView nextTrack=label("|▷",17,0xffaaa7a0);
-        repeatTrackView=label("→",20,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
-        heartTrackView=label("♡",22,0xffaaa7a0);heartTrackView.setTypeface(Typeface.create("sans-serif-rounded",Typeface.NORMAL));
+        repeatTrackView=label("⇥",22,0xffaaa7a0); TextView repeatTrack=repeatTrackView;
+        heartTrackView=label("♡",22,0xffaaa7a0);heartTrackView.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
         heartTrackView.setContentDescription("收藏当前歌曲");
-        similarRoamView=label("◉",21,0xffaaa7a0);similarRoamView.setContentDescription("开始相似歌曲漫游");
+        similarRoamView=label("⦿",22,0xffaaa7a0);similarRoamView.setContentDescription("开始相似歌曲漫游");
         roamStatusView=label("漫游中",9,0xffc78354);roamStatusView.setVisibility(View.GONE);
         TextView queueTrack=label("☷",20,0xffaaa7a0);
         TextView[] transportItems={previousTrack,playPause,nextTrack,repeatTrack,heartTrackView,similarRoamView,queueTrack};
+        for(TextView control:transportItems){control.setTextSize(22);control.setGravity(Gravity.CENTER);control.setIncludeFontPadding(false);
         for(int ti=0;ti<transportItems.length;ti++){
             TextView control=transportItems[ti];control.setGravity(Gravity.CENTER);control.setIncludeFontPadding(false);
             control.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));control.setFocusable(true);control.setClickable(true);
@@ -369,6 +372,9 @@ public class MainActivity extends Activity {
             });
             LinearLayout.LayoutParams controlLp=new LinearLayout.LayoutParams(0,dp(42),1);controlLp.gravity=Gravity.CENTER;transport.addView(control,controlLp);
         }
+        LinearLayout modeLabels=new LinearLayout(this);modeLabels.setOrientation(LinearLayout.HORIZONTAL);
+        for(int mi=0;mi<7;mi++){TextView caption=label(mi==3?"顺序播放":"",9,0xff99948b);caption.setGravity(Gravity.CENTER);caption.setSingleLine(true);modeLabels.addView(caption,new LinearLayout.LayoutParams(0,dp(16),1));if(mi==3)modeCaptionView=caption;}
+        playbackControls.addView(modeLabels,new LinearLayout.LayoutParams(-1,dp(16)));
         LinearLayout roamHint=new LinearLayout(this);roamHint.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);roamHint.addView(roamStatusView);playbackControls.addView(roamHint,new LinearLayout.LayoutParams(-1,dp(12)));
         previousTrack.setOnClickListener(v->playQueueStep(-1));
         playPause.setOnClickListener(v->togglePlayback());
@@ -1463,12 +1469,13 @@ public class MainActivity extends Activity {
         playSong(queueIds.get(queueIndex),queueNames.get(queueIndex),queueArtists.get(queueIndex),queueArts.get(queueIndex));
     }
     void updatePlaybackModeControl(){
-        String[] icons={"→","↻","↻¹","⤨","♡♫"};
+        String[] icons={"⇥","⟳","↻¹","⤨","♫"};
         String[] descriptions={"顺序播放","列表循环","单曲循环","当前列表随机播放","网易云心动模式"};
         int mode=Math.max(0,Math.min(4,playbackModeIndex));
         if(repeatTrackView!=null){
-            repeatTrackView.setText(icons[mode]);
+            repeatTrackView.setText(icons[mode]);repeatTrackView.setTextSize(22);
             repeatTrackView.setTextColor(mode==4?0xffe34b55:0xffaaa7a0);
+            if(modeCaptionView!=null)modeCaptionView.setText(descriptions[mode]);
             repeatTrackView.setContentDescription("播放模式："+descriptions[mode]+"；按下切换");
         }
         if(playbackState!=null)playbackState.setText("播放模式："+descriptions[mode]);
@@ -1533,6 +1540,37 @@ public class MainActivity extends Activity {
         if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dialog.getWindow().setLayout(dp(270),-2);dialog.getWindow().setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);android.view.WindowManager.LayoutParams lp=dialog.getWindow().getAttributes();lp.y=dp(28);dialog.getWindow().setAttributes(lp);}
         addNext.requestFocus();
     }
+    void enrichQueueMetadata(){
+        if(queueMetadataLoading||queueIds.isEmpty())return;
+        queueMetadataLoading=true;
+        final java.util.ArrayList<Long> idsSnapshot=new java.util.ArrayList<>(queueIds);
+        io.execute(()->{
+            java.util.HashMap<Long,JSONObject> detailsById=new java.util.HashMap<>();
+            try{
+                for(int start=0;start<idsSnapshot.size();start+=40){
+                    StringBuilder ids=new StringBuilder();
+                    for(int i=start;i<Math.min(start+40,idsSnapshot.size());i++){if(ids.length()>0)ids.append(",");ids.append(idsSnapshot.get(i));}
+                    JSONObject response=get(apiBase+"/song/detail?ids="+ids);
+                    JSONArray songs=response.optJSONArray("songs");
+                    if(songs!=null)for(int i=0;i<songs.length();i++){JSONObject song=songs.optJSONObject(i);if(song!=null)detailsById.put(song.optLong("id"),song);}
+                }
+            }catch(Exception ignored){}
+            runOnUiThread(()->{
+                for(int i=0;i<idsSnapshot.size()&&i<queueIds.size();i++){
+                    if(!idsSnapshot.get(i).equals(queueIds.get(i)))continue;
+                    JSONObject song=detailsById.get(idsSnapshot.get(i));if(song==null)continue;
+                    String name=song.optString("name","");JSONArray artists=song.optJSONArray("ar");StringBuilder singer=new StringBuilder();
+                    if(artists!=null)for(int j=0;j<artists.length();j++){JSONObject a=artists.optJSONObject(j);if(a!=null){if(singer.length()>0)singer.append(" / ");singer.append(a.optString("name",""));}}
+                    JSONObject album=song.optJSONObject("al");String art=album==null?"":album.optString("picUrl",album.optString("blurPicUrl",""));
+                    if(name!=null&&!name.trim().isEmpty())queueNames.set(i,name);
+                    if(singer.length()>0)queueArtists.set(i,singer.toString());
+                    if(art!=null&&!art.isEmpty())queueArts.set(i,art);
+                }
+                queueMetadataLoading=false;
+                if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;showQueue();}
+            });
+        });
+    }
     void showQueue(){
         if(queueNames.isEmpty() && currentSongId>0){
             queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queuePodcastProgramIds.clear();
@@ -1544,6 +1582,8 @@ public class MainActivity extends Activity {
             queueNames.add(nowName);queueArtists.add(nowArtist);queueArts.add("");queueIndex=0;
         }
         if(queueNames.isEmpty()){playbackState.setText("当前没有可显示的播放曲目");return;}
+        boolean needsMetadata=false;for(int qi=0;qi<queueNames.size();qi++)if(queueNames.get(qi)==null||queueNames.get(qi).trim().isEmpty()||"未知歌曲".equals(queueNames.get(qi))||"未命名歌曲".equals(queueNames.get(qi))){needsMetadata=true;break;}
+        if(needsMetadata&&!queueMetadataLoading)enrichQueueMetadata();
         if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;return;}
         queuePanel=new FrameLayout(this);
         queuePanel.setBackground(bg(0xfffbfaf7,16));
@@ -1986,7 +2026,7 @@ public class MainActivity extends Activity {
         if(saveOriginal)savePreRoamQueue();
         similarRoamEnabled=true;heartModeEnabled=false;shuffleEnabled=false;repeatMode=Player.REPEAT_MODE_OFF;
         if(player!=null)player.setRepeatMode(Player.REPEAT_MODE_OFF);
-        if(similarRoamView!=null){similarRoamView.setText("◉");similarRoamView.setContentDescription("漫游已开启，再按可重新选择起点或关闭");}
+        if(similarRoamView!=null){similarRoamView.setText("⦿");similarRoamView.setContentDescription("漫游已开启，再按可重新选择起点或关闭");}
         if(roamStatusView!=null)roamStatusView.setVisibility(View.VISIBLE);
         if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("正在寻找相似歌曲…");fetchSimilarRoamBatch(seed,true);
     }
@@ -1999,7 +2039,7 @@ public class MainActivity extends Activity {
     }
     void fetchSimilarRoamBatch(long seed,boolean firstBatch){
         io.execute(()->{try{JSONObject response=get(apiBase+"/simi/song?id="+seed+"&limit=30");JSONArray songs=response.optJSONArray("songs");if(songs==null||songs.length()==0)throw new Exception("no similar songs");runOnUiThread(()->{if(!similarRoamEnabled)return;setSearchQueue(songs,0);playbackState.setText(firstBatch?"相似歌曲漫游已开始":"漫游已为你接上下一组相似歌曲");});}
-        catch(Exception e){runOnUiThread(()->{similarRoamEnabled=false;if(similarRoamView!=null)similarRoamView.setText("✧");playbackState.setText("相似歌曲漫游暂不可用："+exceptionSummary(e));});}});
+        catch(Exception e){runOnUiThread(()->{similarRoamEnabled=false;if(similarRoamView!=null)similarRoamView.setText("⦿");playbackState.setText("相似歌曲漫游暂不可用："+exceptionSummary(e));});}});
     }
     void loadMoreSimilarRoamSongs(){if(!similarRoamEnabled)return;long seed=currentSongId();if(seed<=0){similarRoamEnabled=false;return;}playbackState.setText("正在继续探索相似歌曲…");fetchSimilarRoamBatch(seed,false);}
     void playSimilarSongs(){startSimilarRoam(true);}
@@ -2275,7 +2315,8 @@ public class MainActivity extends Activity {
         if(shuffleEnabled) shufflePlayedIds.add(id);
         final int requestToken=++playbackRequestToken;
         playbackState.setText("正在连接歌曲…");
-        title.setText(name);
+        title.setText(name==null||name.trim().isEmpty()||"未知歌曲".equals(name)?"正在获取歌曲信息":name);
+        title.setSingleLine(true);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         artist.setText(singer);
         albumInfo.setText("");
         final String base=apiBase;
