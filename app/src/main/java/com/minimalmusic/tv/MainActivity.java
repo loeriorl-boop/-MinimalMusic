@@ -2051,12 +2051,12 @@ public class MainActivity extends Activity {
         if(saveOriginal)savePreRoamQueue();
         similarRoamEnabled=true;heartModeEnabled=false;shuffleEnabled=false;repeatMode=Player.REPEAT_MODE_OFF;
         if(player!=null)player.setRepeatMode(Player.REPEAT_MODE_OFF);
-        if(similarRoamView!=null){similarRoamView.setText("◉");similarRoamView.setContentDescription("漫游已开启，再按可重新选择起点或关闭");}
+        if(similarRoamView!=null){similarRoamView.setText("");similarRoamView.setContentDescription("漫游已开启，再按可重新选择起点或关闭");}
         if(roamStatusView!=null)roamStatusView.setVisibility(View.VISIBLE);
         if(heartTrackView!=null)heartTrackView.setText("♡");playbackState.setText("正在寻找相似歌曲…");fetchSimilarRoamBatch(seed,true);
     }
     void stopSimilarRoamAndRestore(){
-        similarRoamEnabled=false;if(similarRoamView!=null){similarRoamView.setText("◎");similarRoamView.setContentDescription("开始相似歌曲漫游");}
+        similarRoamEnabled=false;if(similarRoamView!=null){similarRoamView.setText("");similarRoamView.setContentDescription("开始相似歌曲漫游");}
         if(roamStatusView!=null)roamStatusView.setVisibility(View.GONE);
         queueIds.clear();queueIds.addAll(roamSavedIds);queueNames.clear();queueNames.addAll(roamSavedNames);queueArtists.clear();queueArtists.addAll(roamSavedArtists);queueArts.clear();queueArts.addAll(roamSavedArts);
         queueIndex=roamSavedIndex;int pos=queueIds.indexOf(roamSavedSongId);if(pos>=0)queueIndex=pos;
