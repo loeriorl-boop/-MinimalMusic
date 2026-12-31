@@ -5,5 +5,10 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:navigationBarColor">#F5F0E7</item>
         <item name="android:windowBackground">#F5F0E7</item>
+        <item name="android:windowAnimationStyle">@style/DialogWindowAnimation</item>
+    </style>
+    <style name="DialogWindowAnimation">
+        <item name="android:windowEnterAnimation">@anim/dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/dialog_exit</item>
     </style>
 </resources>
