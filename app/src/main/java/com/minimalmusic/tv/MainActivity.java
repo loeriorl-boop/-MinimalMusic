@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
     private volatile int playlistRequestToken = 0;
     private static class FastListCacheEntry { final JSONObject data; final long savedAt; FastListCacheEntry(JSONObject d){data=d;savedAt=System.currentTimeMillis();} }
     private final java.util.concurrent.ConcurrentHashMap<String,FastListCacheEntry> fastListCache = new java.util.concurrent.ConcurrentHashMap<>();
-    private JSONObject getFastListResponse(String key) { FastListCacheEntry e=fastListCache.get(key); return e!=null && System.currentTimeMillis()-e.savedAt<120000L ? e.data : null; }
+    private JSONObject getFastListResponse(String key) { FastListCacheEntry e=fastListCache.get(key); return e!=null && System.currentTimeMillis()-e.savedAt<900000L ? e.data : null; }
     private ScrollView libraryScroll;
     private FrameLayout libraryContentFrame, playlistLoadingOverlay;
     private LinearLayout root, right, playbackControls, playbackTransport;
