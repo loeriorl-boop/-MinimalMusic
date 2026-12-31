@@ -168,7 +168,8 @@ public class MainActivity extends Activity {
         left.setBackgroundColor(panelColor);
         root.addView(left,new LinearLayout.LayoutParams(0,-1,36));
         coverFrame=new FrameLayout(this);
-        coverFrame.setBackground(bg(0xfffbfaf7,12));
+        coverFrame.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        coverFrame.setVisibility(View.GONE);
         FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(dp(260),dp(260),Gravity.CENTER);
         left.addView(coverFrame,cp);
         cover=new ImageView(this);
@@ -177,7 +178,7 @@ public class MainActivity extends Activity {
         coverFrame.addView(cover,new FrameLayout.LayoutParams(-1,-1));
         coverFrame.setFocusable(true);coverFrame.setClickable(true);
         coverFrame.setOnClickListener(v->{if(accountUid>0)enterImmersivePlayback();});
-        extractColor(sampleCover());
+        left.setBackgroundColor(0xfffbfaf7);
 
         right=new LinearLayout(this);
         right.setOrientation(LinearLayout.VERTICAL);
@@ -2382,7 +2383,7 @@ public class MainActivity extends Activity {
         if(shuffleEnabled) shufflePlayedIds.add(id);
         final int requestToken=++playbackRequestToken;
         final int coverToken=++artworkRequestToken;
-        if(cover!=null){cover.setImageDrawable(null);cover.setVisibility(View.GONE);}
+        if(cover!=null){cover.setImageDrawable(null);cover.setVisibility(View.GONE);coverFrame.setVisibility(View.GONE);}
         playbackState.setText("正在连接歌曲…");
         title.setText(name==null||name.trim().isEmpty()||"未知歌曲".equals(name)?"正在获取歌曲信息":name);
         title.setSingleLine(true);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -2515,7 +2516,7 @@ public class MainActivity extends Activity {
                 Bitmap b;
                 try(InputStream in=c.getInputStream()) { b=BitmapFactory.decodeStream(in,null,options); }
                 finally { c.disconnect(); }
-                if(b!=null) runOnUiThread(() -> { if(request!=artworkRequestToken)return; cover.setImageBitmap(b);cover.setVisibility(View.VISIBLE); extractColor(b); });
+                if(b!=null) runOnUiThread(() -> { if(request!=artworkRequestToken)return; cover.setImageBitmap(b);cover.setVisibility(View.VISIBLE);coverFrame.setVisibility(View.VISIBLE); extractColor(b); });
             } catch(Exception ignored) { }
         });
     }
