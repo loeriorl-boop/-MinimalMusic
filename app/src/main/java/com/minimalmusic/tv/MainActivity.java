@@ -2403,6 +2403,8 @@ public class MainActivity extends Activity {
         if(id<=0) return;
         modeRequestToken++;
         currentSongId=id;
+        currentAlbumId=0;
+        currentArtistId=0;
         int existing=queueIds.indexOf(id);
         if(existing>=0) queueIndex=existing;
         if(podcastQueueActive&&existing>=0&&existing<queuePodcastProgramIds.size()){
@@ -2427,18 +2429,7 @@ public class MainActivity extends Activity {
         io.execute(() -> {
             try {
                 JSONObject response=get(base+"/song/url/v1?id="+id+"&level=exhigh");
-                String albumName="";
-                try {
-                    JSONObject detail=get(base+"/song/detail?ids="+id);
-                    JSONArray detailSongs=detail.optJSONArray("songs");
-                    JSONObject detailSong=detailSongs==null?null:detailSongs.optJSONObject(0);
-                    JSONObject detailAlbum=detailSong==null?null:detailSong.optJSONObject("al");
-                    if(detailAlbum!=null) { albumName=detailAlbum.optString("name",""); currentAlbumId=detailAlbum.optLong("id"); }
-                    JSONArray detailArtists=detailSong==null?null:detailSong.optJSONArray("ar");
-                    JSONObject firstArtist=detailArtists==null||detailArtists.length()==0?null:detailArtists.optJSONObject(0);
-                    currentArtistId=firstArtist==null?0:firstArtist.optLong("id");
-                } catch(Exception ignored) {}
-                final String currentAlbumName=albumName;
+                final String currentAlbumName="";
                 JSONArray data=response.optJSONArray("data");
                 JSONObject first=data==null||data.length()==0?null:data.optJSONObject(0);
                 String url=first==null?"":first.optString("url","").trim();
@@ -2446,6 +2437,30 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> playbackState.setText("歌曲暂无可用播放地址（可能受版权或接口限制）"));
                     return;
                 }
+                // Song detail is optional metadata: fetch it independently so it never delays playback.
+                io.execute(() -> {
+                    try {
+                        JSONObject detail=get(base+"/song/detail?ids="+id);
+                        JSONArray detailSongs=detail.optJSONArray("songs");
+                        JSONObject detailSong=detailSongs==null?null:detailSongs.optJSONObject(0);
+                        JSONObject detailAlbum=detailSong==null?null:detailSong.optJSONObject("al");
+                        JSONArray detailArtists=detailSong==null?null:detailSong.optJSONArray("ar");
+                        JSONObject firstArtist=detailArtists==null||detailArtists.length()==0?null:detailArtists.optJSONObject(0);
+                        final String albumName=detailAlbum==null?"":detailAlbum.optString("name","");
+                        final long albumId=detailAlbum==null?0:detailAlbum.optLong("id");
+                        final long artistId=firstArtist==null?0:firstArtist.optLong("id");
+                        runOnUiThread(() -> {
+                            if(requestToken!=playbackRequestToken)return;
+                            currentAlbumId=albumId;
+                            currentArtistId=artistId;
+                            if(!currentIsPodcast) {
+                                albumInfo.setText(albumName.toUpperCase(java.util.Locale.ROOT));
+                                albumInfo.setVisibility(albumName.isEmpty()?View.GONE:View.VISIBLE);
+                                albumInfo.setContentDescription("专辑："+albumName);
+                            }
+                        });
+                    } catch(Exception ignored) {}
+                });
                 runOnUiThread(() -> {
                     try {
                         if(requestToken!=playbackRequestToken)return;
