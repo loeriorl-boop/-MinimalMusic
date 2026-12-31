@@ -60,6 +60,17 @@ public class MainActivity extends Activity {
             return data;
         } catch(Exception ignored){return null;}
     }
+    private Bitmap loadPersistentArtwork(String key,int sampleSize) {
+        File file=persistentCacheFile("artwork_cache",key);
+        if(!file.isFile())return null;
+        try { BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=sampleSize;return BitmapFactory.decodeFile(file.getAbsolutePath(),options); }
+        catch(Exception ignored){return null;}
+    }
+    private void savePersistentArtwork(String key,Bitmap bitmap) {
+        if(bitmap==null)return;
+        File file=persistentCacheFile("artwork_cache",key);
+        try(FileOutputStream out=new FileOutputStream(file)){bitmap.compress(Bitmap.CompressFormat.JPEG,88,out);out.flush();}catch(Exception ignored){}
+    }
     private void saveFastListResponse(String key,JSONObject data) {
         if(data==null)return;
         fastListCache.put(key,new FastListCacheEntry(data));
@@ -2645,6 +2656,8 @@ public class MainActivity extends Activity {
         artworkIo.execute(() -> {
             HttpURLConnection connection=null;
             try {
+                Bitmap disk=loadPersistentArtwork(imageUrl,4);
+                if(disk!=null){artworkCache.put(imageUrl,disk);runOnUiThread(() -> {if(imageUrl.equals(target.getTag()))target.setImageBitmap(disk);});return;}
                 connection=(HttpURLConnection)new URL(imageUrl).openConnection();
                 connection.setConnectTimeout(4500); connection.setReadTimeout(6000);
                 connection.setInstanceFollowRedirects(true);
@@ -2656,7 +2669,7 @@ public class MainActivity extends Activity {
                 options.inSampleSize=4;
                 Bitmap bitmap;
                 try(InputStream in=connection.getInputStream()){bitmap=BitmapFactory.decodeStream(in,null,options);}
-                if(bitmap!=null){artworkCache.put(imageUrl,bitmap);runOnUiThread(() -> {if(imageUrl.equals(target.getTag()))target.setImageBitmap(bitmap);});}
+                if(bitmap!=null){artworkCache.put(imageUrl,bitmap);savePersistentArtwork(imageUrl,bitmap);runOnUiThread(() -> {if(imageUrl.equals(target.getTag()))target.setImageBitmap(bitmap);});}
             } catch(Exception ignored) {
                 if(address.startsWith("https://")) {
                     try {
@@ -2667,7 +2680,7 @@ public class MainActivity extends Activity {
                         Bitmap bitmap;
                         try(InputStream in=fallback.getInputStream()){bitmap=BitmapFactory.decodeStream(in,null,options);}
                         finally{fallback.disconnect();}
-                        if(bitmap!=null){artworkCache.put(imageUrl,bitmap);runOnUiThread(() -> target.setImageBitmap(bitmap));}
+                        if(bitmap!=null){artworkCache.put(imageUrl,bitmap);savePersistentArtwork(imageUrl,bitmap);runOnUiThread(() -> {if(imageUrl.equals(target.getTag()))target.setImageBitmap(bitmap);});}
                     } catch(Exception ignoredAgain) {}
                 }
             } finally { if(connection!=null) connection.disconnect(); }
@@ -2699,6 +2712,8 @@ public class MainActivity extends Activity {
         artworkIo.execute(() -> {
             HttpURLConnection c=null;
             try {
+                Bitmap disk=loadPersistentArtwork(original,1);
+                if(disk!=null){artworkCache.put(original,disk);runOnUiThread(() -> {if(request==artworkRequestToken){showArtworkWithFade(disk);extractColor(disk);}});return;}
                 String optimized=original;
                 java.net.URL parsed=new java.net.URL(original);
                 String host=parsed.getHost().toLowerCase(java.util.Locale.ROOT);
@@ -2713,6 +2728,7 @@ public class MainActivity extends Activity {
                 try(InputStream in=c.getInputStream()){bitmap=BitmapFactory.decodeStream(in,null,options);}
                 if(bitmap!=null){
                     artworkCache.put(original,bitmap);
+                    savePersistentArtwork(original,bitmap);
                     runOnUiThread(() -> {
                         if(request!=artworkRequestToken)return;
                         showArtworkWithFade(bitmap);
