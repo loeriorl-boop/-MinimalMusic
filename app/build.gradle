@@ -16,8 +16,8 @@ android {
         applicationId 'com.minimalmusic.tv'
         minSdk 23
         targetSdk 28
-        versionCode 17
-        versionName '1.14-Inter'
+        versionCode 18
+        versionName '1.15-PingFang-style'
     }
 
     // Keep both legacy v1 and v2 signatures for Android 7.1 compatibility.
