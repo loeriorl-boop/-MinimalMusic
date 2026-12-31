@@ -720,11 +720,12 @@ public class MainActivity extends Activity {
             if(child instanceof TextView){
                 TextView control=(TextView)child;
                 boolean selected=control.isFocused();
-                control.setTextColor(selected?accent:0xff465463);
+                // Match classic controls instead of near-black smart-theme icons.
+                control.setTextColor(selected?0xffc78354:0xffaaa7a0);
                 control.setOnFocusChangeListener((v,focused)->{
                     TextView t=(TextView)v;
                     int skin=getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0);
-                    t.setTextColor(focused?0xffc78354:(skin==2?0xff465463:0xffaaa7a0));
+                    t.setTextColor(focused?0xffc78354:0xffaaa7a0);
                     v.setBackground(focused?bg(0xffffeadb,6):bg(0x00000000,6));
                     v.setElevation(focused?dp(3):0);
                 });
@@ -760,11 +761,12 @@ public class MainActivity extends Activity {
                 View child=playbackTransport.getChildAt(i);
                 if(child instanceof TextView){
                     TextView control=(TextView)child;
-                    control.setTextColor(control.isFocused()?0xffc78354:0xffaaa7a0);
+                    // Darker neutral keeps controls legible on the pale cover-gradient surface.
+                    control.setTextColor(control.isFocused()?0xffc78354:(skin==1?0xff6f7077:0xffaaa7a0));
                     control.setOnFocusChangeListener((v,focused)->{
                         TextView t=(TextView)v;
                         int activeSkin=getSharedPreferences("minimal_settings",MODE_PRIVATE).getInt("playback_skin",0);
-                        t.setTextColor(focused?0xffc78354:(activeSkin==2?0xff465463:0xffaaa7a0));
+                        t.setTextColor(focused?0xffc78354:(activeSkin==1?0xff6f7077:0xffaaa7a0));
                         v.setBackground(focused?bg(0xffffeadb,6):bg(0x00000000,6));
                         v.setElevation(focused?dp(3):0);
                     });
