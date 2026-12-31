@@ -24,6 +24,13 @@ import org.json.JSONArray;
 
 public class MainActivity extends Activity {
     private final ExecutorService io = Executors.newFixedThreadPool(6);
+    // Playback requests must never wait behind playlist artwork or metadata work.
+    private final ExecutorService playbackIo = Executors.newFixedThreadPool(2);
+    private final ExecutorService artworkIo = new ThreadPoolExecutor(2,3,30,TimeUnit.SECONDS,new LinkedBlockingQueue<Runnable>(48),new ThreadPoolExecutor.DiscardOldestPolicy());
+    private final android.util.LruCache<String,Bitmap> artworkCache = new android.util.LruCache<String,Bitmap>(8 * 1024) {
+        @Override protected int sizeOf(String key,Bitmap value){return Math.max(1,value.getByteCount()/1024);}
+    };
+    private volatile int libraryRequestToken = 0;
     private LinearLayout root, right, playbackControls, playbackTransport;
     private View playbackSpacer, playbackTopSpacer, playbackBottomSpacer, playbackMetadataSpacer;
     private FrameLayout left, coverFrame, queuePanel;
@@ -1259,6 +1266,7 @@ public class MainActivity extends Activity {
         }
         playbackState.setText("正在加载"+label+"…"); results.removeAllViews();
         final String requestPath=path;
+        final int libraryToken=++libraryRequestToken;
         io.execute(() -> {
             try {
                 JSONObject response=get(apiBase+requestPath);
@@ -1301,6 +1309,7 @@ public class MainActivity extends Activity {
                 }
                 final JSONArray items=array;
                 runOnUiThread(() -> {
+                    if(libraryToken!=libraryRequestToken)return;
                     podcastQueueActive=false;currentIsPodcast=false;queuePodcastProgramIds.clear();
                     queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIndex=0;shufflePlayedIds.clear();
                     if(items!=null) for(int qi=0;qi<items.length();qi++) {
@@ -2426,7 +2435,7 @@ public class MainActivity extends Activity {
         setPlaybackMixedText(artist,singer);
         albumInfo.setText("");
         final String base=apiBase;
-        io.execute(() -> {
+        playbackIo.execute(() -> {
             try {
                 JSONObject response=get(base+"/song/url/v1?id="+id+"&level=exhigh");
                 final String currentAlbumName="";
@@ -2521,12 +2530,14 @@ public class MainActivity extends Activity {
     }
     void loadSmallArtwork(String address, ImageView target) {
         if(address==null || address.trim().isEmpty()) return;
-        io.execute(() -> {
+        final String imageUrl=address.trim().replace("http://","https://");
+        Bitmap cached=artworkCache.get(imageUrl);
+        if(cached!=null){target.setImageBitmap(cached);return;}
+        artworkIo.execute(() -> {
             HttpURLConnection connection=null;
             try {
-                String imageUrl=address.trim().replace("http://","https://");
                 connection=(HttpURLConnection)new URL(imageUrl).openConnection();
-                connection.setConnectTimeout(10000); connection.setReadTimeout(10000);
+                connection.setConnectTimeout(4500); connection.setReadTimeout(6000);
                 connection.setInstanceFollowRedirects(true);
                 connection.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 7.1.2) AppleWebKit/537.36 Chrome/96.0 Mobile Safari/537.36");
                 connection.setRequestProperty("Referer","https://music.163.com/");
@@ -2536,7 +2547,7 @@ public class MainActivity extends Activity {
                 options.inSampleSize=4;
                 Bitmap bitmap;
                 try(InputStream in=connection.getInputStream()){bitmap=BitmapFactory.decodeStream(in,null,options);}
-                if(bitmap!=null) runOnUiThread(() -> target.setImageBitmap(bitmap));
+                if(bitmap!=null){artworkCache.put(imageUrl,bitmap);runOnUiThread(() -> target.setImageBitmap(bitmap));}
             } catch(Exception ignored) {
                 if(address.startsWith("https://")) {
                     try {
@@ -2547,7 +2558,7 @@ public class MainActivity extends Activity {
                         Bitmap bitmap;
                         try(InputStream in=fallback.getInputStream()){bitmap=BitmapFactory.decodeStream(in,null,options);}
                         finally{fallback.disconnect();}
-                        if(bitmap!=null) runOnUiThread(() -> target.setImageBitmap(bitmap));
+                        if(bitmap!=null){artworkCache.put(imageUrl,bitmap);runOnUiThread(() -> target.setImageBitmap(bitmap));}
                     } catch(Exception ignoredAgain) {}
                 }
             } finally { if(connection!=null) connection.disconnect(); }
@@ -2794,7 +2805,7 @@ public class MainActivity extends Activity {
             return new JSONObject(new String(out.toByteArray(),"UTF-8"));
         } finally { c.disconnect(); }
     }
-    @Override protected void onDestroy() { progressHandler.removeCallbacks(progressUpdater); super.onDestroy(); io.shutdownNow(); if(poller!=null)poller.shutdownNow(); if(securityPoller!=null)securityPoller.shutdownNow(); if(player!=null)player.release(); }
+    @Override protected void onDestroy() { progressHandler.removeCallbacks(progressUpdater); super.onDestroy(); io.shutdownNow(); playbackIo.shutdownNow(); artworkIo.shutdownNow(); if(poller!=null)poller.shutdownNow(); if(securityPoller!=null)securityPoller.shutdownNow(); if(player!=null)player.release(); }
     static class ValueAnimatorCompat {
         static void animate(Context c, View v, int from, int to) {
             android.animation.ValueAnimator a=android.animation.ValueAnimator.ofObject(new android.animation.ArgbEvaluator(),from,to);
