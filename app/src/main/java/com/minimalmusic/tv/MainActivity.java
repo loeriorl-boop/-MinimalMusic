@@ -1425,15 +1425,21 @@ public class MainActivity extends Activity {
     }
     void loadLibrary(String label,String endpoint) {
         String path=endpoint;
+        if(endpoint.equals("/user/playlist"))path+="?uid="+accountUid+"&limit=100&offset=0";
         if(endpoint.equals("/likelist"))path+="?uid="+accountUid;
         if(endpoint.equals("/user/record"))path+="?uid="+accountUid+"&type=1";
         final String requestPath=path;
         final int libraryToken=++libraryRequestToken;
         io.execute(() -> {
             try {
-                String cacheKey="library:"+requestPath;
-                JSONObject response=getFastListResponse(cacheKey);
-                if(response==null){response=get(apiBase+requestPath);saveFastListResponse(cacheKey,response);}
+                // Never reuse an old persisted playlist-list response after login.
+                // Fetch the current account's playlists and cache only a valid result.
+                String cacheKey="library_v2:"+requestPath;
+                JSONObject response=endpoint.equals("/user/playlist")?null:getFastListResponse(cacheKey);
+                if(response==null){
+                    response=get(apiBase+requestPath);
+                    if(response.optInt("code",200)==200)saveFastListResponse(cacheKey,response);
+                }
                 if(endpoint.equals("/likelist")) {
                     JSONArray ids=response.optJSONArray("ids");
                     if(ids==null) ids=response.optJSONArray("data");
@@ -1558,7 +1564,7 @@ public class MainActivity extends Activity {
                     }
                     playbackState.setText(label+" · "+items.length()+" 项");
                 });
-            } catch(Exception e) { runOnUiThread(() -> playbackState.setText(label+"加载失败：接口不可用")); }
+            } catch(Exception e) { runOnUiThread(() -> {if(libraryToken==libraryRequestToken)playbackState.setText(label+"加载失败："+exceptionSummary(e));}); }
         });
     }
     void showPlaylistManager() {
