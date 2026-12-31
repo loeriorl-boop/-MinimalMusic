@@ -30,6 +30,10 @@ public class MainActivity extends Activity {
     private final android.util.LruCache<String,Bitmap> artworkCache = new android.util.LruCache<String,Bitmap>(8 * 1024) {
         @Override protected int sizeOf(String key,Bitmap value){return Math.max(1,value.getByteCount()/1024);}
     };
+    // Thumbnail bitmaps must never enter the full-resolution playback cache.
+    private final android.util.LruCache<String,Bitmap> thumbnailCache = new android.util.LruCache<String,Bitmap>(2 * 1024) {
+        @Override protected int sizeOf(String key,Bitmap value){return Math.max(1,value.getByteCount()/1024);}
+    };
     private volatile int libraryRequestToken = 0;
     private volatile int playlistRequestToken = 0;
     private static class FastListCacheEntry { final JSONObject data; final long savedAt; FastListCacheEntry(JSONObject d){data=d;savedAt=System.currentTimeMillis();} }
@@ -1619,8 +1623,20 @@ public class MainActivity extends Activity {
                             java.util.HashMap<Long,JSONObject> byId=new java.util.HashMap<>();
                             for(int i=0;i<songs.length();i++){JSONObject item=songs.optJSONObject(i);if(item!=null)byId.put(item.optLong("id"),item);}
                             JSONArray ordered=new JSONArray();
-                            for(int i=0;i<trackIds.length();i++){JSONObject ref=trackIds.optJSONObject(i);long trackId=ref==null?trackIds.optLong(i):ref.optLong("id");JSONObject item=byId.get(trackId);if(item!=null)ordered.put(item);}
-                            if(ordered.length()==songs.length())songs=ordered;
+                            java.util.HashSet<Long> added=new java.util.HashSet<>();
+                            for(int i=0;i<trackIds.length();i++){
+                                JSONObject ref=trackIds.optJSONObject(i);
+                                long trackId=ref==null?trackIds.optLong(i):ref.optLong("id");
+                                JSONObject item=byId.get(trackId);
+                                if(item!=null&&added.add(trackId))ordered.put(item);
+                            }
+                            // Keep any API-returned records absent from trackIds at the end.
+                            for(int i=0;i<songs.length();i++){
+                                JSONObject item=songs.optJSONObject(i);
+                                long trackId=item==null?0:item.optLong("id");
+                                if(item!=null&&added.add(trackId))ordered.put(item);
+                            }
+                            if(ordered.length()>0)songs=ordered;
                         }
                     } catch(Exception ignoredOrderLookup) {}
                 }
@@ -2734,13 +2750,13 @@ public class MainActivity extends Activity {
         if(address==null || address.trim().isEmpty()) return;
         final String imageUrl=address.trim().replace("http://","https://");
         target.setTag(imageUrl);
-        Bitmap cached=artworkCache.get(imageUrl);
+        Bitmap cached=thumbnailCache.get(imageUrl);
         if(cached!=null){target.setImageBitmap(cached);return;}
         artworkIo.execute(() -> {
             HttpURLConnection connection=null;
             try {
                 Bitmap disk=loadPersistentThumbnail(imageUrl);
-                if(disk!=null){artworkCache.put(imageUrl,disk);runOnUiThread(() -> {if(imageUrl.equals(target.getTag()))target.setImageBitmap(disk);});return;}
+                if(disk!=null){thumbnailCache.put(imageUrl,disk);runOnUiThread(() -> {if(imageUrl.equals(target.getTag()))target.setImageBitmap(disk);});return;}
                 connection=(HttpURLConnection)new URL(imageUrl).openConnection();
                 connection.setConnectTimeout(4500); connection.setReadTimeout(6000);
                 connection.setInstanceFollowRedirects(true);
@@ -2752,7 +2768,7 @@ public class MainActivity extends Activity {
                 options.inSampleSize=4;
                 Bitmap bitmap;
                 try(InputStream in=connection.getInputStream()){bitmap=BitmapFactory.decodeStream(in,null,options);}
-                if(bitmap!=null){artworkCache.put(imageUrl,bitmap);savePersistentThumbnail(imageUrl,bitmap);runOnUiThread(() -> {if(imageUrl.equals(target.getTag()))target.setImageBitmap(bitmap);});}
+                if(bitmap!=null){thumbnailCache.put(imageUrl,bitmap);savePersistentThumbnail(imageUrl,bitmap);runOnUiThread(() -> {if(imageUrl.equals(target.getTag()))target.setImageBitmap(bitmap);});}
             } catch(Exception ignored) {
                 if(address.startsWith("https://")) {
                     try {
@@ -2763,7 +2779,7 @@ public class MainActivity extends Activity {
                         Bitmap bitmap;
                         try(InputStream in=fallback.getInputStream()){bitmap=BitmapFactory.decodeStream(in,null,options);}
                         finally{fallback.disconnect();}
-                        if(bitmap!=null){artworkCache.put(imageUrl,bitmap);savePersistentArtwork(imageUrl,bitmap);runOnUiThread(() -> {if(imageUrl.equals(target.getTag()))target.setImageBitmap(bitmap);});}
+                        if(bitmap!=null){thumbnailCache.put(imageUrl,bitmap);savePersistentThumbnail(imageUrl,bitmap);runOnUiThread(() -> {if(imageUrl.equals(target.getTag()))target.setImageBitmap(bitmap);});}
                     } catch(Exception ignoredAgain) {}
                 }
             } finally { if(connection!=null) connection.disconnect(); }
@@ -2799,12 +2815,8 @@ public class MainActivity extends Activity {
             try {
                 Bitmap disk=podcastArtwork?loadPersistentPodcastArtwork(original):loadPersistentArtwork(original,1);
                 if(disk!=null){artworkCache.put(cacheKey,disk);runOnUiThread(() -> {if(request==artworkRequestToken){showArtworkWithFade(disk);extractColor(disk);}});return;}
-                String optimized=podcastArtwork?highResolutionArtworkUrl(original):original;
-                if(!podcastArtwork) {
-                    java.net.URL parsed=new java.net.URL(original);
-                    String host=parsed.getHost().toLowerCase(java.util.Locale.ROOT);
-                    if(host.endsWith("music.126.net") && !original.contains("param=")) optimized=original+(original.contains("?")?"&":"?")+"param=1000y1000";
-                }
+                // Always replace any low-resolution URL parameter for playback artwork.
+                String optimized=highResolutionArtworkUrl(original);
                 c=(HttpURLConnection)new URL(optimized).openConnection();
                 c.setConnectTimeout(4500); c.setReadTimeout(6000);
                 c.setInstanceFollowRedirects(true);
