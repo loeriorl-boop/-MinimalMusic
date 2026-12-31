@@ -743,7 +743,7 @@ public class MainActivity extends Activity {
             else if(w==1)showAudioRoutes();
             else if(w==2)new android.app.AlertDialog.Builder(this).setTitle("账号与登录").setMessage(accountUid>0?"网易云账号已登录，UID："+accountUid:"尚未登录").setPositiveButton("关闭",null).show();
             else if(w==3)new android.app.AlertDialog.Builder(this).setTitle("缓存与存储").setMessage("播放缓存由系统播放器管理；本应用不扫描本地音乐文件。").setPositiveButton("知道了",null).show();
-            else new android.app.AlertDialog.Builder(this).setTitle("关于").setMessage("Pure by Logical.\n"+BuildConfig.VERSION_NAME).setPositiveButton("关闭",null).show();
+            else new android.app.AlertDialog.Builder(this).setTitle("关于").setMessage("Pure by Logical.\nVersion "+BuildConfig.VERSION_NAME).setPositiveButton("关闭",null).show();
         }).setNegativeButton("关闭",null).show();
     }
     void showSkinSettings(){
