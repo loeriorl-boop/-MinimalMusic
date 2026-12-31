@@ -702,9 +702,9 @@ public class MainActivity extends Activity {
         left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{lighten(color,0.32f),leftDeep}));
         right.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{rightTop,rightMid,rightBottom}));
         // Use a deliberately dark, stable foreground on the pale smart-palette surface.
-        title.setTextColor(0xff26384b);
-        if(artist!=null)artist.setTextColor(0xffb86f43);
-        if(playbackNow!=null)playbackNow.setTextColor(0xff536c61);
+        title.setTextColor(0xff26384b);title.setShadowLayer(0,0,0,0);
+        if(artist!=null){artist.setTextColor(0xff8a4b2b);artist.setShadowLayer(0,0,0,0);}
+        if(playbackNow!=null){playbackNow.setTextColor(0xff536c61);playbackNow.setShadowLayer(0,0,0,0);}
         if(playbackStereo!=null)playbackStereo.setTextColor(0xff59636c);
         if(playbackElapsed!=null)playbackElapsed.setTextColor(0xff59636c);
         if(playbackDuration!=null)playbackDuration.setTextColor(0xff59636c);
@@ -738,9 +738,9 @@ public class MainActivity extends Activity {
         if(skin==0){
             left.setBackgroundColor(base);
             right.setBackgroundColor(0xfffbfaf7);
-            title.setTextColor(0xff20334b);
-            if(artist!=null)artist.setTextColor(0xffc78354);
-            if(playbackNow!=null)playbackNow.setTextColor(0xffc78354);
+            title.setTextColor(0xff20334b);title.setShadowLayer(0,0,0,0);
+            if(artist!=null){artist.setTextColor(0xffc78354);artist.setShadowLayer(0,0,0,0);}
+            if(playbackNow!=null){playbackNow.setTextColor(0xffc78354);playbackNow.setShadowLayer(0,0,0,0);}
             if(playbackStereo!=null)playbackStereo.setTextColor(0xff6f7077);
             if(playbackElapsed!=null)playbackElapsed.setTextColor(0xff6f7077);
             if(playbackDuration!=null)playbackDuration.setTextColor(0xff6f7077);
@@ -748,13 +748,16 @@ public class MainActivity extends Activity {
         } else if(skin==1){
             left.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb((Color.red(base)+255)/2,(Color.green(base)+245)/2,(Color.blue(base)+235)/2),base}));
             right.setBackgroundColor(Color.rgb((Color.red(base)+255)/2,(Color.green(base)+250)/2,(Color.blue(base)+245)/2));
-            title.setTextColor(0xff20334b);
-            if(artist!=null)artist.setTextColor(0xffc78354);
-            if(playbackNow!=null)playbackNow.setTextColor(0xffc78354);
-            if(playbackStereo!=null)playbackStereo.setTextColor(0xff6f7077);
-            if(playbackElapsed!=null)playbackElapsed.setTextColor(0xff6f7077);
-            if(playbackDuration!=null)playbackDuration.setTextColor(0xff6f7077);
-            if(playbackProgress!=null){playbackProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffc78354));playbackProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x338f8b83));}
+            // High-contrast typography for the cover-atmosphere gradient: avoid orange/navy
+            // competing with saturated cover-derived colors behind the metadata.
+            title.setTextColor(0xff17212b);
+            title.setShadowLayer(dp(1.5f),0,dp(1),0x99ffffff);
+            if(artist!=null){artist.setTextColor(0xff874521);artist.setShadowLayer(dp(1.5f),0,dp(1),0x99ffffff);}
+            if(playbackNow!=null){playbackNow.setTextColor(0xff874521);playbackNow.setShadowLayer(dp(1.2f),0,dp(1),0x88ffffff);}
+            if(playbackStereo!=null)playbackStereo.setTextColor(0xff505963);
+            if(playbackElapsed!=null)playbackElapsed.setTextColor(0xff505963);
+            if(playbackDuration!=null)playbackDuration.setTextColor(0xff505963);
+            if(playbackProgress!=null){playbackProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff874521));playbackProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x558f8b83));}
         } else applySmartPalette(base);
         if(playbackTransport!=null&&skin!=2){
             for(int i=0;i<playbackTransport.getChildCount();i++){
