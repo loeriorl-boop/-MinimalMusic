@@ -507,7 +507,7 @@ public class MainActivity extends Activity {
         if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
         if(homeHeading!=null)homeHeading.setText("音乐");
         setPlaybackMixedText(artist,nickname);
-        playbackState.setText("已连接网易云音乐 · 正在读取我的歌单");
+        playbackState.setText("已连接网易云音乐");
         loadLibrary("我的歌单","/user/playlist");
         appPanel.post(() -> { if(results!=null && results.getChildCount()>0) results.getChildAt(0).requestFocus(); });
     }
@@ -1264,7 +1264,7 @@ public class MainActivity extends Activity {
             if(endpoint.equals("/likelist")) path+="?uid="+accountUid;
             if(endpoint.equals("/user/record")) path+="?uid="+accountUid+"&type=1";
         }
-        playbackState.setText("正在加载"+label+"…"); results.removeAllViews();
+        results.removeAllViews();
         final String requestPath=path;
         final int libraryToken=++libraryRequestToken;
         io.execute(() -> {
@@ -1442,7 +1442,7 @@ public class MainActivity extends Activity {
         currentPlaylistId=id; currentPlaylistName=name;
         if(homeHeading!=null)homeHeading.setText(name);
         if(playlistHeading!=null)playlistHeading.setText(name);
-        playbackState.setText("正在打开歌单："+name); results.removeAllViews();
+        results.removeAllViews();
         io.execute(() -> {
             try {
                 JSONObject response=get(apiBase+"/playlist/track/all?id="+id+"&limit=100");
@@ -2531,6 +2531,7 @@ public class MainActivity extends Activity {
     void loadSmallArtwork(String address, ImageView target) {
         if(address==null || address.trim().isEmpty()) return;
         final String imageUrl=address.trim().replace("http://","https://");
+        target.setTag(imageUrl);
         Bitmap cached=artworkCache.get(imageUrl);
         if(cached!=null){target.setImageBitmap(cached);return;}
         artworkIo.execute(() -> {
@@ -2547,12 +2548,12 @@ public class MainActivity extends Activity {
                 options.inSampleSize=4;
                 Bitmap bitmap;
                 try(InputStream in=connection.getInputStream()){bitmap=BitmapFactory.decodeStream(in,null,options);}
-                if(bitmap!=null){artworkCache.put(imageUrl,bitmap);runOnUiThread(() -> target.setImageBitmap(bitmap));}
+                if(bitmap!=null){artworkCache.put(imageUrl,bitmap);runOnUiThread(() -> {if(imageUrl.equals(target.getTag()))target.setImageBitmap(bitmap);});}
             } catch(Exception ignored) {
                 if(address.startsWith("https://")) {
                     try {
                         HttpURLConnection fallback=(HttpURLConnection)new URL(address.replace("https://","http://")).openConnection();
-                        fallback.setConnectTimeout(8000); fallback.setReadTimeout(8000);
+                        fallback.setConnectTimeout(4500); fallback.setReadTimeout(6000);
                         fallback.setRequestProperty("User-Agent","Mozilla/5.0");
                         BitmapFactory.Options options=new BitmapFactory.Options(); options.inSampleSize=4;
                         Bitmap bitmap;
