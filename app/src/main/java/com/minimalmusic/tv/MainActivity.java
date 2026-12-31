@@ -513,7 +513,7 @@ public class MainActivity extends Activity {
         p=new LinearLayout.LayoutParams(-1,dp(32));p.topMargin=dp(3);appPanel.addView(searchRow,p);
         TextView search=actionText("搜索歌曲");search.setTag("tv_first_focus");searchRow.addView(search,new LinearLayout.LayoutParams(0,-1,1));
         search.setOnClickListener(v->{if(podcastSearchMode)searchPodcasts();else searchSongs();});
-        TextView features=actionText("音乐库与功能");p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(8);searchRow.addView(features,p);
+        TextView features=actionText("更多功能");p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(8);searchRow.addView(features,p);
         features.setOnClickListener(v->showFeatureMenu());
         ScrollView scroll=new ScrollView(this);
         libraryScroll=scroll;
@@ -619,17 +619,14 @@ public class MainActivity extends Activity {
         else loadLibrary("我的歌单","/user/playlist");
     }
     void showFeatureMenu(){
-        String[] names={"每日推荐","刷新我的歌单","我喜欢的","歌词","歌曲评论","心动模式","播客","搜索 MV"};
-        new android.app.AlertDialog.Builder(this).setTitle("音乐库").setItems(names,(d,w)->{
+        String[] names={"每日推荐","刷新我的歌单","歌曲评论","心动模式","搜索 MV"};
+        new android.app.AlertDialog.Builder(this).setTitle("更多功能").setItems(names,(d,w)->{
             switch(w){
                 case 0:loadLibrary("每日推荐","/recommend/songs");break;
                 case 1:loadLibrary("我的歌单","/user/playlist");break;
-                case 2:loadLibrary("我喜欢的","/likelist");break;
-                case 3:showCurrentLyrics();break;
-                case 4:showCurrentComments();break;
-                case 5:startHeartMode();break;
-                case 6:loadSubscribedPodcasts();break;
-                case 7:searchMvs();break;
+                case 2:showCurrentComments();break;
+                case 3:startHeartMode();break;
+                case 4:searchMvs();break;
             }
         }).setNegativeButton("关闭",null).show();
     }
@@ -2455,23 +2452,85 @@ public class MainActivity extends Activity {
         playbackState.setText("正在加载评论…");
         io.execute(()->{
             try {
-                JSONObject response=get(apiBase+"/comment/music?id="+id+"&limit=30");
-                JSONArray comments=response.optJSONArray("hotComments");
-                if(comments==null || comments.length()==0) comments=response.optJSONArray("comments");
-                final JSONArray list=comments;
-                runOnUiThread(()->{
-                    if(list==null || list.length()==0){playbackState.setText("暂无评论或评论接口不可用");return;}
-                    StringBuilder body=new StringBuilder();
-                    for(int i=0;i<list.length();i++){
-                        JSONObject c=list.optJSONObject(i); if(c==null)continue;
-                        JSONObject user=c.optJSONObject("user");
-                        String nickname=user==null?"用户":user.optString("nickname","用户");
-                        body.append(nickname).append("\n").append(c.optString("content","")).append("\n\n");
-                    }
-                    new android.app.AlertDialog.Builder(this).setTitle("歌曲评论").setMessage(body.toString()).setPositiveButton("关闭",null).show();
-                });
+                JSONObject response=get(apiBase+"/comment/music?id="+id+"&limit=40");
+                JSONArray hot=response.optJSONArray("hotComments");
+                JSONArray latest=response.optJSONArray("comments");
+                if(latest==null)latest=hot;
+                final JSONArray hotList=hot, latestList=latest;
+                final int total=response.optInt("total",latestList==null?0:latestList.length());
+                runOnUiThread(()->showCommentsDialog(id,hotList,latestList,total,false));
             } catch(Exception e){runOnUiThread(()->playbackState.setText("评论暂不可用"));}
         });
+    }
+    private void showCommentsDialog(long songId,JSONArray hot,JSONArray latest,int total,boolean showLatest){
+        JSONArray data=showLatest?latest:((hot!=null&&hot.length()>0)?hot:latest);
+        LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(22),dp(18),dp(22),dp(16));page.setBackground(bg(0xfff8f6f1,14));
+        LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout titleGroup=new LinearLayout(this);titleGroup.setOrientation(LinearLayout.VERTICAL);
+        TextView headingTitle=label("歌曲评论",21,0xff27364a);headingTitle.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        titleGroup.addView(headingTitle);
+        String songName=queueIndex>=0&&queueIndex<queueNames.size()?queueNames.get(queueIndex):"正在播放";
+        String songArtist=queueIndex>=0&&queueIndex<queueArtists.size()?queueArtists.get(queueIndex):"";
+        TextView songLine=label(songName+(songArtist.isEmpty()?"":"  ·  "+songArtist),12,0xff898781);
+        songLine.setSingleLine(true);songLine.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams songLp=new LinearLayout.LayoutParams(-1,-2);songLp.topMargin=dp(4);titleGroup.addView(songLine,songLp);
+        heading.addView(titleGroup,new LinearLayout.LayoutParams(0,-2,1));
+        TextView count=label(total+" 条评论",12,0xffc78354);count.setGravity(Gravity.CENTER);
+        heading.addView(count,new LinearLayout.LayoutParams(-2,-2));
+        page.addView(heading,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout tabs=new LinearLayout(this);tabs.setGravity(Gravity.CENTER_VERTICAL);
+        TextView hotTab=actionText("热门评论");TextView latestTab=actionText("最新评论");
+        for(TextView tab:new TextView[]{hotTab,latestTab}){tab.setGravity(Gravity.CENTER);tab.setFocusable(true);tab.setPadding(dp(12),0,dp(12),0);tabs.addView(tab,new LinearLayout.LayoutParams(-2,dp(38)));}
+        hotTab.setTextColor(showLatest?0xff8e887f:0xffc78354);latestTab.setTextColor(showLatest?0xffc78354:0xff8e887f);
+        LinearLayout.LayoutParams tabsLp=new LinearLayout.LayoutParams(-1,dp(38));tabsLp.topMargin=dp(10);page.addView(tabs,tabsLp);
+        View divider=new View(this);divider.setBackgroundColor(0xffe7e2d9);page.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
+        LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
+        if(data==null||data.length()==0){
+            TextView empty=label("还没有评论，来发表第一条评论吧。",14,0xff898781);empty.setGravity(Gravity.CENTER);
+            empty.setPadding(0,dp(38),0,dp(38));list.addView(empty,new LinearLayout.LayoutParams(-1,-2));
+        }else{
+            for(int i=0;i<data.length();i++){
+                JSONObject c=data.optJSONObject(i);if(c==null)continue;
+                JSONObject user=c.optJSONObject("user");if(user==null)user=new JSONObject();
+                String nickname=user.optString("nickname","网易云用户");
+                String content=c.optString("content","");
+                JSONObject liked=c.optJSONObject("liked");
+                int likedCount=c.optInt("likedCount",0);
+                int replyCount=c.optInt("replyCount",0);
+                LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(dp(13),dp(12),dp(13),dp(12));card.setBackground(bg(0xffffffff,10));
+                LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+                TextView avatar=label(nickname.isEmpty()?"云":nickname.substring(0,1),14,0xffa66b48);
+                avatar.setGravity(Gravity.CENTER);avatar.setBackground(bg(0xffffe8d8,30));
+                row.addView(avatar,new LinearLayout.LayoutParams(dp(34),dp(34)));
+                TextView name=label(nickname,13,0xff344052);name.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+                LinearLayout.LayoutParams nameLp=new LinearLayout.LayoutParams(0,-2,1);nameLp.leftMargin=dp(10);row.addView(name,nameLp);
+                TextView likes=label("♡  "+likedCount,12,0xff9a948a);likes.setGravity(Gravity.CENTER_VERTICAL);row.addView(likes);
+                card.addView(row);
+                TextView message=label(content,14,0xff343a43);message.setGravity(Gravity.TOP|Gravity.LEFT);
+                message.setLineSpacing(dp(2),1f);
+                LinearLayout.LayoutParams msgLp=new LinearLayout.LayoutParams(-1,-2);msgLp.leftMargin=dp(44);msgLp.topMargin=dp(8);card.addView(message,msgLp);
+                if(replyCount>0){TextView replies=label(replyCount+" 条回复",11,0xffc78354);LinearLayout.LayoutParams replyLp=new LinearLayout.LayoutParams(-1,-2);replyLp.leftMargin=dp(44);replyLp.topMargin=dp(7);card.addView(replies,replyLp);}
+                LinearLayout.LayoutParams cardLp=new LinearLayout.LayoutParams(-1,-2);cardLp.topMargin=dp(9);list.addView(card,cardLp);
+            }
+        }
+        scroll.addView(list);LinearLayout.LayoutParams scrollLp=new LinearLayout.LayoutParams(-1,0,1);scrollLp.topMargin=dp(4);page.addView(scroll,scrollLp);
+        LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER_VERTICAL);
+        TextView write=actionText("写评论");write.setGravity(Gravity.CENTER);write.setBackground(bg(0xffffe8d8,9));
+        footer.addView(write,new LinearLayout.LayoutParams(0,dp(40),1));
+        TextView close=actionText("关闭");close.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams closeLp=new LinearLayout.LayoutParams(dp(90),dp(40));closeLp.leftMargin=dp(10);footer.addView(close,closeLp);
+        LinearLayout.LayoutParams footerLp=new LinearLayout.LayoutParams(-1,-2);footerLp.topMargin=dp(12);page.addView(footer,footerLp);
+        android.app.Dialog dialog=new android.app.Dialog(this);dialog.setContentView(page);
+        android.view.Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawableResource(android.R.color.transparent);window.setLayout((int)(getResources().getDisplayMetrics().widthPixels*.78f),(int)(getResources().getDisplayMetrics().heightPixels*.82f));}
+        hotTab.setOnClickListener(v->{dialog.dismiss();showCommentsDialog(songId,hot,latest,total,false);});
+        latestTab.setOnClickListener(v->{dialog.dismiss();showCommentsDialog(songId,hot,latest,total,true);});
+        write.setOnClickListener(v->{dialog.dismiss();postCurrentComment();});
+        close.setOnClickListener(v->dialog.dismiss());
+        dialog.show();
+        if(dialog.getWindow()!=null)dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.78f),(int)(getResources().getDisplayMetrics().heightPixels*.82f));
     }
     void toggleLikeCurrent(){
         long id=queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;
