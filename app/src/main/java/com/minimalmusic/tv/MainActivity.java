@@ -1669,8 +1669,7 @@ public class MainActivity extends Activity {
                     if(playlistLoadingOverlay!=null) playlistLoadingOverlay.setVisibility(View.GONE);
                     results.removeAllViews();
                     if(list==null || list.length()==0){playbackState.setText("歌单暂无歌曲");return;}
-                    queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIndex=-1;
-                    for(int qi=0;qi<list.length();qi++){JSONObject q=list.optJSONObject(qi);if(q==null)continue;long qid=q.optLong("id");if(qid<=0)continue;String qn=q.optString("name","歌曲");String qaName="";JSONArray qar=q.optJSONArray("ar");if(qar!=null)for(int qj=0;qj<qar.length();qj++){JSONObject qa=qar.optJSONObject(qj);if(qa!=null){if(!qaName.isEmpty())qaName+=" / ";qaName+=qa.optString("name","");}}JSONObject qal=q.optJSONObject("al");queueIds.add(qid);queueNames.add(qn);queueArtists.add(qaName);queueArts.add(qal==null?"":qal.optString("picUrl",""));}
+                    // Browsing a playlist must not replace the active playback queue.
                     // Spotify-style shuffle action at the top of each playlist page.
                     LinearLayout shuffleButton=new LinearLayout(this);shuffleButton.setOrientation(LinearLayout.HORIZONTAL);shuffleButton.setGravity(Gravity.CENTER);shuffleButton.setPadding(dp(9),0,dp(9),0);
                      shuffleButton.setBackground(bg(0xffc78354,24));
@@ -1681,7 +1680,7 @@ public class MainActivity extends Activity {
                      shuffleButton.setFocusable(true);
                     shuffleButton.setClickable(true);
                     applyTvFocus(shuffleButton,false);
-                    shuffleButton.setOnClickListener(v -> {currentPlaybackPlaylistId=currentPlaylistId;startShuffleFromCurrentQueue();});
+                    shuffleButton.setOnClickListener(v -> {currentPlaybackPlaylistId=currentPlaylistId;setPlaybackQueueFromSongs(list,0);startShuffleFromCurrentQueue();});
                     LinearLayout.LayoutParams shuffleLp=new LinearLayout.LayoutParams(-2,dp(23));
                     shuffleLp.topMargin=0;shuffleLp.bottomMargin=dp(2);
                     results.addView(shuffleButton,shuffleLp);
@@ -1717,7 +1716,7 @@ public class MainActivity extends Activity {
                         textCol.addView(artistLine,artistLp);
                         row.addView(textCol,new LinearLayout.LayoutParams(0,-2,1));
                         applyTvFocus(row,false);
-                        row.setOnClickListener(v -> {currentPlaybackPlaylistId=currentPlaylistId;int qi=queueIds.indexOf(sid);if(qi>=0)queueIndex=qi;playSong(sid,sn,ss,art);});
+                        row.setOnClickListener(v -> {currentPlaybackPlaylistId=currentPlaylistId;setPlaybackQueueFromSongs(list,sid);int qi=queueIds.indexOf(sid);if(qi>=0)queueIndex=qi;playSong(sid,sn,ss,art);});
                         row.setOnLongClickListener(v -> {showSongQueueActions(sid,sn,ss,art);return true;});
                         row.setOnKeyListener((v,keyCode,event)->{
                             if(event.getAction()==KeyEvent.ACTION_UP && (keyCode==KeyEvent.KEYCODE_DPAD_CENTER || keyCode==KeyEvent.KEYCODE_ENTER || keyCode==KeyEvent.KEYCODE_NUMPAD_ENTER)){
@@ -1733,6 +1732,18 @@ public class MainActivity extends Activity {
                 });
             } catch(Exception e){runOnUiThread(() -> {if(playlistToken==playlistRequestToken){if(playlistLoadingOverlay!=null)playlistLoadingOverlay.setVisibility(View.GONE);playbackState.setText("歌单读取失败");}});}
         });
+    }
+    void setPlaybackQueueFromSongs(JSONArray songs,long selectedSongId){
+        podcastQueueActive=false;currentIsPodcast=false;queuePodcastProgramIds.clear();queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();shufflePlayedIds.clear();queueIndex=-1;
+        if(songs!=null)for(int i=0;i<songs.length();i++){
+            JSONObject song=songs.optJSONObject(i);if(song==null)continue;long id=song.optLong("id");if(id<=0)continue;
+            String name=song.optString("name",song.optString("title","歌曲"));String singer="";
+            JSONArray artists=song.optJSONArray("ar");if(artists==null)artists=song.optJSONArray("artists");
+            if(artists!=null)for(int j=0;j<artists.length();j++){JSONObject artist=artists.optJSONObject(j);if(artist!=null){if(!singer.isEmpty())singer+=" / ";singer+=artist.optString("name","");}}
+            JSONObject album=song.optJSONObject("al");if(album==null)album=song.optJSONObject("album");
+            queueIds.add(id);queueNames.add(name);queueArtists.add(singer);queueArts.add(album==null?song.optString("picUrl",""):album.optString("picUrl",album.optString("blurPicUrl","")));
+        }
+        if(selectedSongId>0)queueIndex=queueIds.indexOf(selectedSongId);
     }
     void setSearchQueue(JSONArray songs,int selectedIndex) {
         podcastQueueActive=false;queuePodcastProgramIds.clear();currentIsPodcast=false;
