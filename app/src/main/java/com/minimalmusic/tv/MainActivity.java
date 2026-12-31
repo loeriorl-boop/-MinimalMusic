@@ -241,7 +241,7 @@ public class MainActivity extends Activity {
         title.setIncludeFontPadding(false);
         title.setMaxLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setLetterSpacing(0f);
+        title.setLetterSpacing(-.02f);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.topMargin=dp(8); right.addView(title,p);
         artist=label("MinimalMusic",15,0xffc78354);
@@ -252,7 +252,7 @@ public class MainActivity extends Activity {
         albumInfo=label("",16,0xff898781);
         albumInfo.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
         albumInfo.setIncludeFontPadding(false);
-        albumInfo.setLetterSpacing(.10f);
+        albumInfo.setLetterSpacing(0f);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(2);right.addView(albumInfo,p);
         artist.setFocusable(true); artist.setClickable(true);
         albumInfo.setFocusable(true); albumInfo.setClickable(true);
