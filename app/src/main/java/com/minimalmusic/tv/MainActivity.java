@@ -115,6 +115,39 @@ public class MainActivity extends Activity {
         long totalSeconds = Math.max(0, milliseconds) / 1000L;
         return String.format(java.util.Locale.US, "%d:%02d", totalSeconds / 60L, totalSeconds % 60L);
     }
+
+    private void setPlaybackMixedText(TextView view,String value) {
+        if(view==null)return;
+        String safe=value==null?"":value;
+        android.text.SpannableString styled=new android.text.SpannableString(safe);
+        android.graphics.Typeface latin;
+        try { latin=android.graphics.Typeface.create(android.graphics.Typeface.createFromAsset(getAssets(),"fonts/Inter.ttf"),android.graphics.Typeface.BOLD); }
+        catch(RuntimeException e) { latin=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD); }
+        int start=-1;
+        for(int i=0;i<safe.length();i++) {
+            int cp=safe.codePointAt(i);
+            boolean isLatin=Character.UnicodeScript.of(cp)==Character.UnicodeScript.LATIN;
+            if(isLatin&&start<0)start=i;
+            if(!isLatin&&start>=0) {
+                styled.setSpan(new android.text.style.MetricAffectingSpan(){
+                    @Override public void updateMeasureState(android.text.TextPaint p){p.setTypeface(latin);}
+                    @Override public void updateDrawState(android.text.TextPaint p){p.setTypeface(latin);}
+                },start,i,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                start=-1;
+            }
+            if(Character.isSupplementaryCodePoint(cp))i++;
+        }
+        if(start>=0) {
+            final android.graphics.Typeface latinFace=latin;
+            styled.setSpan(new android.text.style.MetricAffectingSpan(){
+                @Override public void updateMeasureState(android.text.TextPaint p){p.setTypeface(latinFace);}
+                @Override public void updateDrawState(android.text.TextPaint p){p.setTypeface(latinFace);}
+            },start,safe.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        view.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.NORMAL));
+        view.setText(styled);
+    }
+
     int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density); }
     GradientDrawable bg(int color, int radius) {
         GradientDrawable d = new GradientDrawable();
@@ -202,24 +235,24 @@ public class MainActivity extends Activity {
         } catch (RuntimeException fontError) {
             displaySerif=Typeface.create("serif",Typeface.NORMAL);
         }
-        title.setTypeface(displaySerif,Typeface.NORMAL);
+        title.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
         title.setSingleLine(true);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setHorizontallyScrolling(true);
         title.setIncludeFontPadding(false);
         title.setMaxLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setLetterSpacing(0f);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
-        p.topMargin=dp(12); right.addView(title,p);
+        p.topMargin=dp(8); right.addView(title,p);
         artist=label("MinimalMusic",15,0xffc78354);
         artist.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
         artist.setTextColor(0xffc78354);
         artist.setIncludeFontPadding(false);
-        p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(5);right.addView(artist,p);
+        p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(2);right.addView(artist,p);
         albumInfo=label("",16,0xff898781);
         albumInfo.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
         albumInfo.setIncludeFontPadding(false);
         albumInfo.setLetterSpacing(.10f);
-        p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(4);right.addView(albumInfo,p);
+        p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(2);right.addView(albumInfo,p);
         artist.setFocusable(true); artist.setClickable(true);
         albumInfo.setFocusable(true); albumInfo.setClickable(true);
         artist.setOnClickListener(v->openCurrentArtist());
@@ -465,7 +498,7 @@ public class MainActivity extends Activity {
         if(appPanel!=null) appPanel.setVisibility(View.VISIBLE);
         if(playbackControls!=null) playbackControls.setVisibility(View.VISIBLE);
         if(homeHeading!=null)homeHeading.setText("音乐");
-        artist.setText(nickname);
+        setPlaybackMixedText(artist,nickname);
         playbackState.setText("已连接网易云音乐 · 正在读取我的歌单");
         loadLibrary("我的歌单","/user/playlist");
         appPanel.post(() -> { if(results!=null && results.getChildCount()>0) results.getChildAt(0).requestFocus(); });
@@ -1093,7 +1126,7 @@ public class MainActivity extends Activity {
                 try{
                     if(player==null)player=new ExoPlayer.Builder(this).build();
                     player.setMediaItem(MediaItem.fromUri(url));player.prepare();player.play();
-                    title.setText(name);artist.setText(artistName+" · MV");playbackState.setText("正在播放 MV");
+                    setPlaybackMixedText(title,name);setPlaybackMixedText(artist,artistName+" · MV");playbackState.setText("正在播放 MV");
                 }catch(Exception e){playbackState.setText("MV 播放器初始化失败");}
             });
         }catch(Exception e){runOnUiThread(()->playbackState.setText("MV 地址暂不可用"));}});
@@ -2385,9 +2418,9 @@ public class MainActivity extends Activity {
         final int coverToken=++artworkRequestToken;
         if(cover!=null){cover.setImageDrawable(null);cover.setVisibility(View.GONE);coverFrame.setVisibility(View.GONE);}
         playbackState.setText("正在连接歌曲…");
-        title.setText(name==null||name.trim().isEmpty()||"未知歌曲".equals(name)?"正在获取歌曲信息":name);
+        setPlaybackMixedText(title,name==null||name.trim().isEmpty()||"未知歌曲".equals(name)?"正在获取歌曲信息":name);
         title.setSingleLine(true);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        artist.setText(singer);
+        setPlaybackMixedText(artist,singer);
         albumInfo.setText("");
         final String base=apiBase;
         io.execute(() -> {
@@ -2458,9 +2491,9 @@ public class MainActivity extends Activity {
                                 @Override public void onIsPlayingChanged(boolean playing) { if(playbackState!=null) playbackState.setText(playing?"正在播放":"已暂停");if(playPauseView!=null){playPauseView.setText(playing?"Ⅱ":"▶");playPauseView.setContentDescription(playing?"暂停":"播放");} }
                             });
                         }
-                        title.setText(name);
-                        if(currentIsPodcast){artist.setText(currentPodcastHost);albumInfo.setText(currentPodcastName);artist.setContentDescription("播主："+currentPodcastHost+"，打开播客主页");albumInfo.setContentDescription("播客专辑："+currentPodcastName+"，打开播客专辑");}
-                        else{artist.setText(singer);albumInfo.setText(currentAlbumName.toUpperCase(java.util.Locale.ROOT));artist.setContentDescription("歌手："+singer);albumInfo.setContentDescription("专辑："+currentAlbumName);}
+                        setPlaybackMixedText(title,name);
+                        if(currentIsPodcast){setPlaybackMixedText(artist,currentPodcastHost);albumInfo.setText(currentPodcastName);artist.setContentDescription("播主："+currentPodcastHost+"，打开播客主页");albumInfo.setContentDescription("播客专辑："+currentPodcastName+"，打开播客专辑");}
+                        else{setPlaybackMixedText(artist,singer);albumInfo.setText(currentAlbumName.toUpperCase(java.util.Locale.ROOT));artist.setContentDescription("歌手："+singer);albumInfo.setContentDescription("专辑："+currentAlbumName);}
                         albumInfo.setVisibility((currentIsPodcast||!currentAlbumName.isEmpty())?View.VISIBLE:View.GONE);
                         playbackProgress.setProgress(0);
                         advancingAfterEnded=false;
