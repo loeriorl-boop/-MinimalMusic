@@ -62,14 +62,25 @@ public class MainActivity extends Activity {
         } catch(Exception ignored){return null;}
     }
     private Bitmap loadPersistentArtwork(String key,int sampleSize) {
-        File file=persistentCacheFile("artwork_cache",key);
+        File file=persistentCacheFile("artwork_hd_cache_v2",key);
         if(!file.isFile())return null;
         try { BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=sampleSize;return BitmapFactory.decodeFile(file.getAbsolutePath(),options); }
         catch(Exception ignored){return null;}
     }
     private void savePersistentArtwork(String key,Bitmap bitmap) {
         if(bitmap==null)return;
-        File file=persistentCacheFile("artwork_cache",key);
+        File file=persistentCacheFile("artwork_hd_cache_v2",key);
+        try(FileOutputStream out=new FileOutputStream(file)){bitmap.compress(Bitmap.CompressFormat.PNG,100,out);out.flush();}catch(Exception ignored){}
+    }
+    private Bitmap loadPersistentThumbnail(String key) {
+        File file=persistentCacheFile("artwork_thumbnail_cache",key);
+        if(!file.isFile())return null;
+        try { BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=4;return BitmapFactory.decodeFile(file.getAbsolutePath(),options); }
+        catch(Exception ignored){return null;}
+    }
+    private void savePersistentThumbnail(String key,Bitmap bitmap) {
+        if(bitmap==null)return;
+        File file=persistentCacheFile("artwork_thumbnail_cache",key);
         try(FileOutputStream out=new FileOutputStream(file)){bitmap.compress(Bitmap.CompressFormat.JPEG,88,out);out.flush();}catch(Exception ignored){}
     }
     private void saveFastListResponse(String key,JSONObject data) {
@@ -2657,7 +2668,7 @@ public class MainActivity extends Activity {
         artworkIo.execute(() -> {
             HttpURLConnection connection=null;
             try {
-                Bitmap disk=loadPersistentArtwork(imageUrl,4);
+                Bitmap disk=loadPersistentThumbnail(imageUrl);
                 if(disk!=null){artworkCache.put(imageUrl,disk);runOnUiThread(() -> {if(imageUrl.equals(target.getTag()))target.setImageBitmap(disk);});return;}
                 connection=(HttpURLConnection)new URL(imageUrl).openConnection();
                 connection.setConnectTimeout(4500); connection.setReadTimeout(6000);
@@ -2670,7 +2681,7 @@ public class MainActivity extends Activity {
                 options.inSampleSize=4;
                 Bitmap bitmap;
                 try(InputStream in=connection.getInputStream()){bitmap=BitmapFactory.decodeStream(in,null,options);}
-                if(bitmap!=null){artworkCache.put(imageUrl,bitmap);savePersistentArtwork(imageUrl,bitmap);runOnUiThread(() -> {if(imageUrl.equals(target.getTag()))target.setImageBitmap(bitmap);});}
+                if(bitmap!=null){artworkCache.put(imageUrl,bitmap);savePersistentThumbnail(imageUrl);runOnUiThread(() -> {if(imageUrl.equals(target.getTag()))target.setImageBitmap(bitmap);});}
             } catch(Exception ignored) {
                 if(address.startsWith("https://")) {
                     try {
