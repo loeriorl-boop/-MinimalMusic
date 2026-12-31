@@ -1437,9 +1437,15 @@ public class MainActivity extends Activity {
                     JSONArray ids=response.optJSONArray("ids");
                     if(ids==null) ids=response.optJSONArray("data");
                     if(ids!=null && ids.length()>0) {
+                        // The /likelist response is the authoritative order. Do not merge it
+                        // with a previously remembered order: that stale order can survive
+                        // navigation and reshuffle the visible "liked songs" page.
                         java.util.ArrayList<Long> fetchedOrder=new java.util.ArrayList<>();
-                        for(int oi=0;oi<ids.length();oi++){Object value=ids.opt(oi);long sid=value instanceof JSONObject?((JSONObject)value).optLong("id"):ids.optLong(oi);if(sid>0)fetchedOrder.add(sid);}
-                        synchronized(likedSongOrder){if(likedSongOrder.isEmpty())likedSongOrder.addAll(fetchedOrder);else{java.util.ArrayList<Long> stable=new java.util.ArrayList<>();for(Long saved:likedSongOrder)if(fetchedOrder.contains(saved))stable.add(saved);for(Long fresh:fetchedOrder)if(!stable.contains(fresh))stable.add(fresh);likedSongOrder.clear();likedSongOrder.addAll(stable);JSONArray sortedIds=new JSONArray();for(Long sid:stable)sortedIds.put(sid);ids=sortedIds;}}
+                        java.util.HashSet<Long> uniqueLikedIds=new java.util.HashSet<>();
+                        for(int oi=0;oi<ids.length();oi++){Object value=ids.opt(oi);long sid=value instanceof JSONObject?((JSONObject)value).optLong("id"):ids.optLong(oi);if(sid>0&&uniqueLikedIds.add(sid))fetchedOrder.add(sid);}
+                        JSONArray sortedIds=new JSONArray();
+                        for(Long sid:fetchedOrder)sortedIds.put(sid);
+                        ids=sortedIds;
                         StringBuilder joined=new StringBuilder();
                         for(int i=0;i<ids.length();i++) {
                             Object value=ids.opt(i);
