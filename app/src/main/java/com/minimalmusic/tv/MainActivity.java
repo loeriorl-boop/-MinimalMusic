@@ -66,14 +66,14 @@ public class MainActivity extends Activity {
         } catch(Exception ignored){return null;}
     }
     private Bitmap loadPersistentArtwork(String key,int sampleSize) {
-        File file=persistentCacheFile("artwork_hd_cache_v2",key);
+        File file=persistentCacheFile("artwork_hd_cache_v3",key);
         if(!file.isFile())return null;
         try { BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=sampleSize;return BitmapFactory.decodeFile(file.getAbsolutePath(),options); }
         catch(Exception ignored){return null;}
     }
     private void savePersistentArtwork(String key,Bitmap bitmap) {
         if(bitmap==null)return;
-        File file=persistentCacheFile("artwork_hd_cache_v2",key);
+        File file=persistentCacheFile("artwork_hd_cache_v3",key);
         try(FileOutputStream out=new FileOutputStream(file)){bitmap.compress(Bitmap.CompressFormat.PNG,100,out);out.flush();}catch(Exception ignored){}
     }
     private Bitmap loadPersistentPodcastArtwork(String key) {
