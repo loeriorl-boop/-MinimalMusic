@@ -247,6 +247,21 @@ public class MainActivity extends Activity {
         view.setText(styled);
     }
 
+    private void fitTitleText(TextView view,float minSp,float maxSp) {
+        if(view==null)return;
+        view.setSingleLine(true);
+        view.setEllipsize(null);
+        view.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,oright,ob)->{
+            float available=view.getWidth()-view.getPaddingLeft()-view.getPaddingRight();
+            if(available<=0)return;
+            CharSequence value=view.getText();
+            if(value==null||value.length()==0)return;
+            float measured=view.getPaint().measureText(value.toString());
+            if(measured<=available)return;
+            float target=view.getTextSize()*available/measured;
+            view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,Math.max(dp(minSp),Math.min(dp(maxSp),target)));
+        });
+    }
     int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density); }
     GradientDrawable bg(int color, int radius) {
         GradientDrawable d = new GradientDrawable();
@@ -1384,7 +1399,7 @@ public class MainActivity extends Activity {
                         String episodeArt=program.optString("coverUrl",program.optString("picUrl",art));
                         LinearLayout item=new LinearLayout(this);item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(dp(6),dp(6),dp(6),dp(6));item.setFocusable(true);item.setClickable(true);applyTvFocus(item,false);
                         ImageView cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(bg(0xffeee9e1,7));item.addView(cover,new LinearLayout.LayoutParams(dp(48),dp(48)));if(episodeArt!=null&&episodeArt.startsWith("http"))loadSmallArtwork(episodeArt,cover);
-                        LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setPadding(dp(10),0,0,0);details.addView(label(name,13,0xff20334b));details.addView(label(duration>0?(duration/60000)+" 分钟":"播客单集",11,0xff99948b));item.addView(details,new LinearLayout.LayoutParams(0,-2,1));
+                        LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setPadding(dp(10),0,0,0);TextView episodeTitle=label(name,13,0xff20334b);fitTitleText(episodeTitle,8,13);details.addView(episodeTitle);details.addView(label(duration>0?(duration/60000)+" 分钟":"播客单集",11,0xff99948b));item.addView(details,new LinearLayout.LayoutParams(0,-2,1));
                         item.setOnClickListener(v -> {
                             if(songId>0){int selected=queueIds.indexOf(songId);if(selected>=0)queueIndex=selected;currentPodcastRadioId=rid;currentPodcastName=radioName;currentPodcastHost=podcastHost;currentPodcastProgramId=program.optLong("id");currentIsPodcast=true;playSong(songId,name,podcastHost,episodeArt);}
                             else playbackState.setText("此节目没有可用的标准音频资源");
@@ -1498,7 +1513,7 @@ public class MainActivity extends Activity {
                         LinearLayout textCol=new LinearLayout(this);
                         textCol.setOrientation(LinearLayout.VERTICAL);
                         textCol.setPadding(dp(13),0,0,0);
-                        TextView songTitle=label(name,12,0xff20334b);setPlaybackMixedText(songTitle,name);
+                        TextView songTitle=label(name,12,0xff20334b);setPlaybackMixedText(songTitle,name);fitTitleText(songTitle,8,12);
                         TextView playingMark=label("▶ 正在播放",11,0xffc78354);
                         playingMark.setGravity(Gravity.CENTER_VERTICAL);
                         TextView songArtist=label(singer.isEmpty()?"":singer,9,0xff99948b);
@@ -1594,6 +1609,21 @@ public class MainActivity extends Activity {
                 JSONObject response=getFastListResponse(cacheKey);
                 if(response==null){response=get(apiBase+"/playlist/track/all?id="+id+"&limit=100");saveFastListResponse(cacheKey,response);}
                 JSONArray songs=response.optJSONArray("songs");
+                // Rebuild the result in the playlist's canonical trackIds order.
+                if(songs!=null) {
+                    try {
+                        JSONObject detail=get(apiBase+"/playlist/detail?id="+id);
+                        JSONObject playlist=detail.optJSONObject("playlist");
+                        JSONArray trackIds=playlist==null?null:playlist.optJSONArray("trackIds");
+                        if(trackIds!=null&&trackIds.length()>0) {
+                            java.util.HashMap<Long,JSONObject> byId=new java.util.HashMap<>();
+                            for(int i=0;i<songs.length();i++){JSONObject item=songs.optJSONObject(i);if(item!=null)byId.put(item.optLong("id"),item);}
+                            JSONArray ordered=new JSONArray();
+                            for(int i=0;i<trackIds.length();i++){JSONObject ref=trackIds.optJSONObject(i);long trackId=ref==null?trackIds.optLong(i):ref.optLong("id");JSONObject item=byId.get(trackId);if(item!=null)ordered.put(item);}
+                            if(ordered.length()==songs.length())songs=ordered;
+                        }
+                    } catch(Exception ignoredOrderLookup) {}
+                }
                 final JSONArray list=songs;
                 runOnUiThread(() -> {
                     if(playlistToken!=playlistRequestToken)return;
@@ -1639,7 +1669,7 @@ public class MainActivity extends Activity {
                         textCol.setOrientation(LinearLayout.VERTICAL);
                         textCol.setPadding(dp(13),0,0,0);
                         LinearLayout titleLine=new LinearLayout(this);titleLine.setOrientation(LinearLayout.HORIZONTAL);titleLine.setGravity(Gravity.CENTER_VERTICAL);
-                        TextView playlistSongTitle=label(sn,13,0xff20334b);setPlaybackMixedText(playlistSongTitle,sn);
+                        TextView playlistSongTitle=label(sn,13,0xff20334b);setPlaybackMixedText(playlistSongTitle,sn);fitTitleText(playlistSongTitle,8,13);
                         titleLine.addView(playlistSongTitle,new LinearLayout.LayoutParams(0,-2,1));
                         if(sid==currentSongId) titleLine.addView(label("▶ 正在播放",11,0xffc78354),new LinearLayout.LayoutParams(-2,-2));
                         textCol.addView(titleLine);
