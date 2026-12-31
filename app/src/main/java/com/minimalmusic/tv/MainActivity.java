@@ -168,6 +168,27 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         getWindow().getDecorView().setSystemUiVisibility(5894 | 1024 | 512);
         build();
+        // Wake the hosted API while the login/home UI is being prepared.
+        // Render free instances may need a cold start after inactivity.
+        warmApiInBackground();
+    }
+
+    private void warmApiInBackground() {
+        io.execute(() -> {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection)new URL(apiBase + "/").openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(5000);
+                connection.setReadTimeout(5000);
+                connection.setUseCaches(false);
+                connection.setRequestProperty("Connection", "close");
+                connection.getResponseCode();
+            } catch (Exception ignored) {
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
     }
     LinearLayout loginPanel, appPanel;
     Button logoutButton;
