@@ -32,6 +32,9 @@ public class MainActivity extends Activity {
     };
     private volatile int libraryRequestToken = 0;
     private volatile int playlistRequestToken = 0;
+    private static class FastListCacheEntry { final JSONObject data; final long savedAt; FastListCacheEntry(JSONObject d){data=d;savedAt=System.currentTimeMillis();} }
+    private final java.util.concurrent.ConcurrentHashMap<String,FastListCacheEntry> fastListCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private JSONObject getFastListResponse(String key) { FastListCacheEntry e=fastListCache.get(key); return e!=null && System.currentTimeMillis()-e.savedAt<120000L ? e.data : null; }
     private ScrollView libraryScroll;
     private LinearLayout root, right, playbackControls, playbackTransport;
     private View playbackSpacer, playbackTopSpacer, playbackBottomSpacer, playbackMetadataSpacer;
@@ -1289,12 +1292,13 @@ public class MainActivity extends Activity {
             if(endpoint.equals("/likelist")) path+="?uid="+accountUid;
             if(endpoint.equals("/user/record")) path+="?uid="+accountUid+"&type=1";
         }
-        results.removeAllViews();
         final String requestPath=path;
         final int libraryToken=++libraryRequestToken;
         io.execute(() -> {
             try {
-                JSONObject response=get(apiBase+requestPath);
+                String cacheKey="library:"+requestPath;
+                JSONObject response=getFastListResponse(cacheKey);
+                if(response==null){response=get(apiBase+requestPath);fastListCache.put(cacheKey,new FastListCacheEntry(response));}
                 if(endpoint.equals("/likelist")) {
                     JSONArray ids=response.optJSONArray("ids");
                     if(ids==null) ids=response.optJSONArray("data");
@@ -1467,11 +1471,12 @@ public class MainActivity extends Activity {
         currentPlaylistId=id; currentPlaylistName=name;
         if(homeHeading!=null)homeHeading.setText(name);
         if(playlistHeading!=null)playlistHeading.setText(name);
-        results.removeAllViews();
         final int playlistToken=++playlistRequestToken;
         io.execute(() -> {
             try {
-                JSONObject response=get(apiBase+"/playlist/track/all?id="+id+"&limit=100");
+                String cacheKey="playlist:"+id;
+                JSONObject response=getFastListResponse(cacheKey);
+                if(response==null){response=get(apiBase+"/playlist/track/all?id="+id+"&limit=100");fastListCache.put(cacheKey,new FastListCacheEntry(response));}
                 JSONArray songs=response.optJSONArray("songs");
                 final JSONArray list=songs;
                 runOnUiThread(() -> {
