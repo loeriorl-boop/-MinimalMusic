@@ -34,7 +34,42 @@ public class MainActivity extends Activity {
     private volatile int playlistRequestToken = 0;
     private static class FastListCacheEntry { final JSONObject data; final long savedAt; FastListCacheEntry(JSONObject d){data=d;savedAt=System.currentTimeMillis();} }
     private final java.util.concurrent.ConcurrentHashMap<String,FastListCacheEntry> fastListCache = new java.util.concurrent.ConcurrentHashMap<>();
-    private JSONObject getFastListResponse(String key) { FastListCacheEntry e=fastListCache.get(key); return e!=null && System.currentTimeMillis()-e.savedAt<900000L ? e.data : null; }
+    private String cacheFileName(String key) {
+        try {
+            byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(key.getBytes("UTF-8"));
+            StringBuilder out=new StringBuilder();
+            for(byte b:digest)out.append(String.format(java.util.Locale.ROOT,"%02x",b&0xff));
+            return out.toString();
+        } catch(Exception e) { return Integer.toHexString(key.hashCode()); }
+    }
+    private File persistentCacheFile(String folder,String key) {
+        File dir=new File(getFilesDir(),folder);
+        if(!dir.exists())dir.mkdirs();
+        return new File(dir,cacheFileName(key));
+    }
+    private JSONObject getFastListResponse(String key) {
+        FastListCacheEntry e=fastListCache.get(key);
+        if(e!=null && System.currentTimeMillis()-e.savedAt<900000L)return e.data;
+        File file=persistentCacheFile("list_cache",key);
+        if(!file.isFile())return null;
+        try {
+            if(System.currentTimeMillis()-file.lastModified()>900000L){file.delete();return null;}
+            byte[] bytes=java.nio.file.Files.readAllBytes(file.toPath());
+            JSONObject data=new JSONObject(new String(bytes,"UTF-8"));
+            fastListCache.put(key,new FastListCacheEntry(data));
+            return data;
+        } catch(Exception ignored){return null;}
+    }
+    private void saveFastListResponse(String key,JSONObject data) {
+        if(data==null)return;
+        fastListCache.put(key,new FastListCacheEntry(data));
+        File file=persistentCacheFile("list_cache",key);
+        File temp=new File(file.getParentFile(),file.getName()+".tmp");
+        try(FileOutputStream out=new FileOutputStream(temp)){
+            out.write(data.toString().getBytes("UTF-8"));out.flush();
+            if(!temp.renameTo(file)){try(FileInputStream in=new FileInputStream(temp);FileOutputStream dest=new FileOutputStream(file)){byte[] buf=new byte[4096];int n;while((n=in.read(buf))>0)dest.write(buf,0,n);}temp.delete();}
+        } catch(Exception ignored){temp.delete();}
+    }
     private ScrollView libraryScroll;
     private FrameLayout libraryContentFrame, playlistLoadingOverlay;
     private LinearLayout root, right, playbackControls, playbackTransport;
@@ -751,9 +786,9 @@ public class MainActivity extends Activity {
             // High-contrast typography for the cover-atmosphere gradient: avoid orange/navy
             // competing with saturated cover-derived colors behind the metadata.
             title.setTextColor(0xff17212b);
-            title.setShadowLayer(dp(1.5f),0,dp(1),0x99ffffff);
-            if(artist!=null){artist.setTextColor(0xff874521);artist.setShadowLayer(dp(1.5f),0,dp(1),0x99ffffff);}
-            if(playbackNow!=null){playbackNow.setTextColor(0xff874521);playbackNow.setShadowLayer(dp(1.2f),0,dp(1),0x88ffffff);}
+            title.setShadowLayer(0,0,0,0);
+            if(artist!=null){artist.setTextColor(0xff874521);artist.setShadowLayer(0,0,0,0);}
+            if(playbackNow!=null){playbackNow.setTextColor(0xff874521);playbackNow.setShadowLayer(0,0,0,0);}
             if(playbackStereo!=null)playbackStereo.setTextColor(0xff505963);
             if(playbackElapsed!=null)playbackElapsed.setTextColor(0xff505963);
             if(playbackDuration!=null)playbackDuration.setTextColor(0xff505963);
@@ -1316,7 +1351,7 @@ public class MainActivity extends Activity {
             try {
                 String cacheKey="library:"+requestPath;
                 JSONObject response=getFastListResponse(cacheKey);
-                if(response==null){response=get(apiBase+requestPath);fastListCache.put(cacheKey,new FastListCacheEntry(response));}
+                if(response==null){response=get(apiBase+requestPath);saveFastListResponse(cacheKey,response);}
                 if(endpoint.equals("/likelist")) {
                     JSONArray ids=response.optJSONArray("ids");
                     if(ids==null) ids=response.optJSONArray("data");
@@ -1495,7 +1530,7 @@ public class MainActivity extends Activity {
             try {
                 String cacheKey="playlist:"+id;
                 JSONObject response=getFastListResponse(cacheKey);
-                if(response==null){response=get(apiBase+"/playlist/track/all?id="+id+"&limit=100");fastListCache.put(cacheKey,new FastListCacheEntry(response));}
+                if(response==null){response=get(apiBase+"/playlist/track/all?id="+id+"&limit=100");saveFastListResponse(cacheKey,response);}
                 JSONArray songs=response.optJSONArray("songs");
                 final JSONArray list=songs;
                 runOnUiThread(() -> {
