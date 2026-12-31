@@ -254,7 +254,12 @@ public class MainActivity extends Activity {
     private void fitTitleText(TextView view,float minSp,float maxSp) {
         if(view==null)return;
         view.setSingleLine(true);
-        view.setEllipsize(null);
+        // Keep the complete title accessible on TV: fit it first, then marquee
+        // is a fallback for exceptionally long titles that cannot fit at minSp.
+        view.setHorizontallyScrolling(true);
+        view.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+        view.setMarqueeRepeatLimit(-1);
+        view.setSelected(true);
         view.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,oright,ob)->{
             float available=view.getWidth()-view.getPaddingLeft()-view.getPaddingRight();
             if(available<=0)return;
@@ -1615,36 +1620,42 @@ public class MainActivity extends Activity {
         if(playlistLoadingOverlay!=null) playlistLoadingOverlay.setVisibility(View.VISIBLE);
         io.execute(() -> {
             try {
-                String cacheKey="playlist:"+id;
+                // Cache the already ordered playlist, not the raw API response. This
+                // avoids a second detail request on every return-key re-entry.
+                String cacheKey="playlist_ordered_v2:"+id;
                 JSONObject response=getFastListResponse(cacheKey);
-                if(response==null){response=get(apiBase+"/playlist/track/all?id="+id+"&limit=100");saveFastListResponse(cacheKey,response);}
-                JSONArray songs=response.optJSONArray("songs");
-                // Rebuild the result in the playlist's canonical trackIds order.
-                if(songs!=null) {
-                    try {
-                        JSONObject detail=get(apiBase+"/playlist/detail?id="+id);
-                        JSONObject playlist=detail.optJSONObject("playlist");
-                        JSONArray trackIds=playlist==null?null:playlist.optJSONArray("trackIds");
-                        if(trackIds!=null&&trackIds.length()>0) {
-                            java.util.HashMap<Long,JSONObject> byId=new java.util.HashMap<>();
-                            for(int i=0;i<songs.length();i++){JSONObject item=songs.optJSONObject(i);if(item!=null)byId.put(item.optLong("id"),item);}
-                            JSONArray ordered=new JSONArray();
-                            java.util.HashSet<Long> added=new java.util.HashSet<>();
-                            for(int i=0;i<trackIds.length();i++){
-                                JSONObject ref=trackIds.optJSONObject(i);
-                                long trackId=ref==null?trackIds.optLong(i):ref.optLong("id");
-                                JSONObject item=byId.get(trackId);
-                                if(item!=null&&added.add(trackId))ordered.put(item);
+                JSONArray songs=response==null?null:response.optJSONArray("songs");
+                if(songs==null) {
+                    response=get(apiBase+"/playlist/track/all?id="+id+"&limit=1000&offset=0");
+                    songs=response.optJSONArray("songs");
+                    if(songs!=null) {
+                        try {
+                            JSONObject detail=get(apiBase+"/playlist/detail?id="+id);
+                            JSONObject playlist=detail.optJSONObject("playlist");
+                            JSONArray trackIds=playlist==null?null:playlist.optJSONArray("trackIds");
+                            if(trackIds!=null&&trackIds.length()>0) {
+                                java.util.HashMap<Long,JSONObject> byId=new java.util.HashMap<>();
+                                for(int i=0;i<songs.length();i++){JSONObject item=songs.optJSONObject(i);if(item!=null)byId.put(item.optLong("id"),item);}
+                                JSONArray ordered=new JSONArray();
+                                java.util.HashSet<Long> added=new java.util.HashSet<>();
+                                for(int i=0;i<trackIds.length();i++){
+                                    JSONObject ref=trackIds.optJSONObject(i);
+                                    long trackId=ref==null?trackIds.optLong(i):ref.optLong("id");
+                                    JSONObject item=byId.get(trackId);
+                                    if(item!=null&&added.add(trackId))ordered.put(item);
+                                }
+                                for(int i=0;i<songs.length();i++){
+                                    JSONObject item=songs.optJSONObject(i);
+                                    long trackId=item==null?0:item.optLong("id");
+                                    if(item!=null&&added.add(trackId))ordered.put(item);
+                                }
+                                if(ordered.length()>0)songs=ordered;
                             }
-                            // Keep any API-returned records absent from trackIds at the end.
-                            for(int i=0;i<songs.length();i++){
-                                JSONObject item=songs.optJSONObject(i);
-                                long trackId=item==null?0:item.optLong("id");
-                                if(item!=null&&added.add(trackId))ordered.put(item);
-                            }
-                            if(ordered.length()>0)songs=ordered;
-                        }
-                    } catch(Exception ignoredOrderLookup) {}
+                        } catch(Exception ignoredOrderLookup) {}
+                        JSONObject orderedResponse=new JSONObject();
+                        orderedResponse.put("songs",songs);
+                        saveFastListResponse(cacheKey,orderedResponse);
+                    }
                 }
                 final JSONArray list=songs;
                 runOnUiThread(() -> {
