@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
     private final java.util.concurrent.ConcurrentHashMap<String,FastListCacheEntry> fastListCache = new java.util.concurrent.ConcurrentHashMap<>();
     private JSONObject getFastListResponse(String key) { FastListCacheEntry e=fastListCache.get(key); return e!=null && System.currentTimeMillis()-e.savedAt<120000L ? e.data : null; }
     private ScrollView libraryScroll;
+    private FrameLayout libraryContentFrame, playlistLoadingOverlay;
     private LinearLayout root, right, playbackControls, playbackTransport;
     private View playbackSpacer, playbackTopSpacer, playbackBottomSpacer, playbackMetadataSpacer;
     private FrameLayout left, coverFrame, queuePanel;
@@ -408,7 +409,19 @@ public class MainActivity extends Activity {
         results.setFocusable(false);
         results.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         scroll.addView(results);
-        p=new LinearLayout.LayoutParams(-1,0,1);p.topMargin=dp(3);appPanel.addView(scroll,p);
+        libraryContentFrame=new FrameLayout(this);
+        libraryContentFrame.setClipToPadding(false);
+        libraryContentFrame.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
+        playlistLoadingOverlay=new FrameLayout(this);
+        playlistLoadingOverlay.setBackgroundColor(0x66505a70);
+        playlistLoadingOverlay.setVisibility(View.GONE);
+        ProgressBar playlistSpinner=new ProgressBar(this);
+        playlistSpinner.setIndeterminate(true);
+        if(android.os.Build.VERSION.SDK_INT>=21) playlistSpinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(0xffc78354));
+        FrameLayout.LayoutParams spinnerLp=new FrameLayout.LayoutParams(dp(42),dp(42),Gravity.CENTER);
+        playlistLoadingOverlay.addView(playlistSpinner,spinnerLp);
+        libraryContentFrame.addView(playlistLoadingOverlay,new FrameLayout.LayoutParams(-1,-1));
+        p=new LinearLayout.LayoutParams(-1,0,1);p.topMargin=dp(3);appPanel.addView(libraryContentFrame,p);
 
         playbackSpacer=new View(this);
         playbackSpacer.setVisibility(View.GONE);
@@ -1472,6 +1485,7 @@ public class MainActivity extends Activity {
         if(homeHeading!=null)homeHeading.setText(name);
         if(playlistHeading!=null)playlistHeading.setText(name);
         final int playlistToken=++playlistRequestToken;
+        if(playlistLoadingOverlay!=null) playlistLoadingOverlay.setVisibility(View.VISIBLE);
         io.execute(() -> {
             try {
                 String cacheKey="playlist:"+id;
@@ -1481,6 +1495,7 @@ public class MainActivity extends Activity {
                 final JSONArray list=songs;
                 runOnUiThread(() -> {
                     if(playlistToken!=playlistRequestToken)return;
+                    if(playlistLoadingOverlay!=null) playlistLoadingOverlay.setVisibility(View.GONE);
                     results.removeAllViews();
                     if(list==null || list.length()==0){playbackState.setText("歌单暂无歌曲");return;}
                     queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIndex=-1;
@@ -1545,7 +1560,7 @@ public class MainActivity extends Activity {
                     playbackState.setText(name+" · "+list.length()+" 首");
                     if(libraryScroll!=null)libraryScroll.post(this::loadVisiblePlaylistArtwork);
                 });
-            } catch(Exception e){runOnUiThread(() -> playbackState.setText("歌单读取失败"));}
+            } catch(Exception e){runOnUiThread(() -> {if(playlistToken==playlistRequestToken){if(playlistLoadingOverlay!=null)playlistLoadingOverlay.setVisibility(View.GONE);playbackState.setText("歌单读取失败");}});}
         });
     }
     void setSearchQueue(JSONArray songs,int selectedIndex) {
@@ -2498,7 +2513,7 @@ public class MainActivity extends Activity {
                             currentAlbumId=albumId;
                             currentArtistId=artistId;
                             if(!currentIsPodcast) {
-                                albumInfo.setText(albumName.toUpperCase(java.util.Locale.ROOT));
+                                albumInfo.setText(albumName);
                                 albumInfo.setVisibility(albumName.isEmpty()?View.GONE:View.VISIBLE);
                                 albumInfo.setContentDescription("专辑："+albumName);
                             }
@@ -2552,7 +2567,7 @@ public class MainActivity extends Activity {
                         }
                         setPlaybackMixedText(title,name);
                         if(currentIsPodcast){setPlaybackMixedText(artist,currentPodcastHost);albumInfo.setText(currentPodcastName);artist.setContentDescription("播主："+currentPodcastHost+"，打开播客主页");albumInfo.setContentDescription("播客专辑："+currentPodcastName+"，打开播客专辑");}
-                        else{setPlaybackMixedText(artist,singer);albumInfo.setText(currentAlbumName.toUpperCase(java.util.Locale.ROOT));artist.setContentDescription("歌手："+singer);albumInfo.setContentDescription("专辑："+currentAlbumName);}
+                        else{setPlaybackMixedText(artist,singer);albumInfo.setText(currentAlbumName);artist.setContentDescription("歌手："+singer);albumInfo.setContentDescription("专辑："+currentAlbumName);}
                         albumInfo.setVisibility((currentIsPodcast||!currentAlbumName.isEmpty())?View.VISIBLE:View.GONE);
                         playbackProgress.setProgress(0);
                         advancingAfterEnded=false;
