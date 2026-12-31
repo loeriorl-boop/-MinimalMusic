@@ -2476,7 +2476,7 @@ public class MainActivity extends Activity {
         if(shuffleEnabled) shufflePlayedIds.add(id);
         final int requestToken=++playbackRequestToken;
         final int coverToken=++artworkRequestToken;
-        if(cover!=null){cover.setImageDrawable(null);cover.setVisibility(View.GONE);coverFrame.setVisibility(View.GONE);}
+        // Keep the previous artwork visible until the next cover is ready to avoid a hard blank flash.
         // Load selected artwork in parallel with the playback URL request.
         if(artUrl!=null && artUrl.startsWith("http")) loadArtwork(artUrl);
         // Keep the existing playback status unchanged while a new track is resolving.
@@ -2633,12 +2633,29 @@ public class MainActivity extends Activity {
             } finally { if(connection!=null) connection.disconnect(); }
         });
     }
+    private void showArtworkWithFade(Bitmap bitmap) {
+        if(cover==null || coverFrame==null || bitmap==null)return;
+        cover.animate().cancel();
+        if(cover.getVisibility()!=View.VISIBLE || cover.getDrawable()==null) {
+            cover.setImageBitmap(bitmap);
+            cover.setAlpha(0f);
+            cover.setVisibility(View.VISIBLE);
+            coverFrame.setVisibility(View.VISIBLE);
+            cover.animate().alpha(1f).setDuration(360L).start();
+            return;
+        }
+        cover.animate().alpha(0.18f).setDuration(150L).withEndAction(() -> {
+            cover.setImageBitmap(bitmap);
+            cover.animate().alpha(1f).setDuration(420L).start();
+        }).start();
+        coverFrame.setVisibility(View.VISIBLE);
+    }
     void loadArtwork(String address) {
         final int request=++artworkRequestToken;
         final String original=address==null?"":address.trim().replace("http://","https://");
         if(original.isEmpty())return;
         Bitmap cached=artworkCache.get(original);
-        if(cached!=null){cover.setImageBitmap(cached);cover.setVisibility(View.VISIBLE);coverFrame.setVisibility(View.VISIBLE);extractColor(cached);return;}
+        if(cached!=null){showArtworkWithFade(cached);extractColor(cached);return;}
         artworkIo.execute(() -> {
             HttpURLConnection c=null;
             try {
@@ -2658,7 +2675,7 @@ public class MainActivity extends Activity {
                     artworkCache.put(original,bitmap);
                     runOnUiThread(() -> {
                         if(request!=artworkRequestToken)return;
-                        cover.setImageBitmap(bitmap);cover.setVisibility(View.VISIBLE);coverFrame.setVisibility(View.VISIBLE);
+                        showArtworkWithFade(bitmap);
                         extractColor(bitmap);
                     });
                 }
