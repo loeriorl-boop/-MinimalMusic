@@ -254,21 +254,24 @@ public class MainActivity extends Activity {
     private void fitTitleText(TextView view,float minSp,float maxSp) {
         if(view==null)return;
         view.setSingleLine(true);
-        // Keep the complete title accessible on TV: fit it first, then marquee
-        // is a fallback for exceptionally long titles that cannot fit at minSp.
-        view.setHorizontallyScrolling(true);
+        view.setHorizontallyScrolling(false);
         view.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
         view.setMarqueeRepeatLimit(-1);
         view.setSelected(true);
-        view.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,oright,ob)->{
-            float available=view.getWidth()-view.getPaddingLeft()-view.getPaddingRight();
-            if(available<=0)return;
+        view.post(() -> {
+            int available=view.getWidth()-view.getPaddingLeft()-view.getPaddingRight();
             CharSequence value=view.getText();
-            if(value==null||value.length()==0)return;
-            float measured=view.getPaint().measureText(value.toString());
-            if(measured<=available)return;
-            float target=view.getTextSize()*available/measured;
-            view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,Math.max(dp(minSp),Math.min(dp(maxSp),target)));
+            if(available<=0||value==null||value.length()==0)return;
+            // Always measure from the authored size; never repeatedly shrink an
+            // already-shrunk title when Android performs another layout pass.
+            android.text.TextPaint paint=new android.text.TextPaint(view.getPaint());
+            paint.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,maxSp,getResources().getDisplayMetrics()));
+            float measured=android.text.Layout.getDesiredWidth(value,paint);
+            float fitted=maxSp;
+            if(measured>available)fitted=Math.max(minSp,maxSp*available/measured);
+            view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP,fitted);
+            view.setHorizontallyScrolling(true);
+            view.setSelected(true);
         });
     }
     int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density); }
@@ -1408,7 +1411,7 @@ public class MainActivity extends Activity {
                         String episodeArt=program.optString("coverUrl",program.optString("picUrl",art));
                         LinearLayout item=new LinearLayout(this);item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(dp(6),dp(6),dp(6),dp(6));item.setFocusable(true);item.setClickable(true);applyTvFocus(item,false);
                         ImageView cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(bg(0xffeee9e1,7));item.addView(cover,new LinearLayout.LayoutParams(dp(48),dp(48)));if(episodeArt!=null&&episodeArt.startsWith("http"))loadSmallArtwork(episodeArt,cover);
-                        LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setPadding(dp(10),0,0,0);TextView episodeTitle=label(name,13,0xff20334b);fitTitleText(episodeTitle,8,13);details.addView(episodeTitle);details.addView(label(duration>0?(duration/60000)+" 分钟":"播客单集",11,0xff99948b));item.addView(details,new LinearLayout.LayoutParams(0,-2,1));
+                        LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setPadding(dp(10),0,0,0);TextView episodeTitle=label(name,13,0xff20334b);fitTitleText(episodeTitle,6,13);details.addView(episodeTitle,new LinearLayout.LayoutParams(-1,-2));details.addView(label(duration>0?(duration/60000)+" 分钟":"播客单集",11,0xff99948b));item.addView(details,new LinearLayout.LayoutParams(0,-2,1));
                         item.setOnClickListener(v -> {
                             if(songId>0){int selected=queueIds.indexOf(songId);if(selected>=0)queueIndex=selected;currentPodcastRadioId=rid;currentPodcastName=radioName;currentPodcastHost=podcastHost;currentPodcastProgramId=program.optLong("id");currentIsPodcast=true;playSong(songId,name,podcastHost,episodeArt);}
                             else playbackState.setText("此节目没有可用的标准音频资源");
@@ -1528,7 +1531,7 @@ public class MainActivity extends Activity {
                         LinearLayout textCol=new LinearLayout(this);
                         textCol.setOrientation(LinearLayout.VERTICAL);
                         textCol.setPadding(dp(13),0,0,0);
-                        TextView songTitle=label(name,12,0xff20334b);setPlaybackMixedText(songTitle,name);fitTitleText(songTitle,8,12);
+                        TextView songTitle=label(name,12,0xff20334b);setPlaybackMixedText(songTitle,name);fitTitleText(songTitle,6,12);
                         TextView playingMark=label("▶ 正在播放",11,0xffc78354);
                         playingMark.setGravity(Gravity.CENTER_VERTICAL);
                         TextView songArtist=label(singer.isEmpty()?"":singer,9,0xff99948b);
@@ -1626,7 +1629,7 @@ public class MainActivity extends Activity {
                 JSONObject response=getFastListResponse(cacheKey);
                 JSONArray songs=response==null?null:response.optJSONArray("songs");
                 if(songs==null) {
-                    response=get(apiBase+"/playlist/track/all?id="+id+"&limit=1000&offset=0");
+                    response=get(apiBase+"/playlist/track/all?id="+id+"&limit=100&offset=0");
                     songs=response.optJSONArray("songs");
                     if(songs!=null) {
                         try {
@@ -1702,7 +1705,7 @@ public class MainActivity extends Activity {
                         textCol.setOrientation(LinearLayout.VERTICAL);
                         textCol.setPadding(dp(13),0,0,0);
                         LinearLayout titleLine=new LinearLayout(this);titleLine.setOrientation(LinearLayout.HORIZONTAL);titleLine.setGravity(Gravity.CENTER_VERTICAL);
-                        TextView playlistSongTitle=label(sn,13,0xff20334b);setPlaybackMixedText(playlistSongTitle,sn);fitTitleText(playlistSongTitle,8,13);
+                        TextView playlistSongTitle=label(sn,13,0xff20334b);setPlaybackMixedText(playlistSongTitle,sn);fitTitleText(playlistSongTitle,6,13);
                         titleLine.addView(playlistSongTitle,new LinearLayout.LayoutParams(0,-2,1));
                         if(sid==currentSongId) titleLine.addView(label("▶ 正在播放",11,0xffc78354),new LinearLayout.LayoutParams(-2,-2));
                         textCol.addView(titleLine);
@@ -2647,9 +2650,22 @@ public class MainActivity extends Activity {
         // Load selected artwork in parallel with the playback URL request.
         if(artUrl!=null && artUrl.startsWith("http")) loadArtwork(artUrl);
         // Keep the existing playback status unchanged while a new track is resolving.
-        setPlaybackMixedText(title,name==null||name.trim().isEmpty()||"未知歌曲".equals(name)?"正在获取歌曲信息":name);
-        title.setSingleLine(true);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        setPlaybackMixedText(artist,singer);
+        final String displayName=name==null||name.trim().isEmpty()||"未知歌曲".equals(name)?"正在获取歌曲信息":name;
+        if(title!=null){
+            title.animate().cancel();
+            title.animate().alpha(0.25f).setDuration(90L).withEndAction(()->{
+                setPlaybackMixedText(title,displayName);
+                fitTitleText(title,7,22);
+                title.animate().alpha(1f).setDuration(190L).start();
+            }).start();
+        }
+        if(artist!=null){
+            artist.animate().cancel();
+            artist.animate().alpha(0.25f).setDuration(90L).withEndAction(()->{
+                setPlaybackMixedText(artist,singer);
+                artist.animate().alpha(1f).setDuration(190L).start();
+            }).start();
+        }
         albumInfo.setText("");
         final String base=apiBase;
         playbackIo.execute(() -> {
