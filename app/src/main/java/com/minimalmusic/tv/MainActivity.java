@@ -2457,6 +2457,8 @@ public class MainActivity extends Activity {
         final int requestToken=++playbackRequestToken;
         final int coverToken=++artworkRequestToken;
         if(cover!=null){cover.setImageDrawable(null);cover.setVisibility(View.GONE);coverFrame.setVisibility(View.GONE);}
+        // Load selected artwork in parallel with the playback URL request.
+        if(artUrl!=null && artUrl.startsWith("http")) loadArtwork(artUrl);
         // Keep the existing playback status unchanged while a new track is resolving.
         setPlaybackMixedText(title,name==null||name.trim().isEmpty()||"未知歌曲".equals(name)?"正在获取歌曲信息":name);
         title.setSingleLine(true);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -2550,7 +2552,6 @@ public class MainActivity extends Activity {
                         playbackProgress.setProgress(0);
                         advancingAfterEnded=false;
                         player.stop(); player.setMediaItem(MediaItem.fromUri(url)); player.prepare(); player.play();
-                        if(artUrl!=null && artUrl.startsWith("http")) loadArtwork(artUrl);
                     } catch(Exception e) { playbackState.setText("播放器初始化失败："+e.getClass().getSimpleName()); }
                 });
             } catch(Exception e) { runOnUiThread(() -> playbackState.setText("获取播放地址失败："+e.getClass().getSimpleName())); }
@@ -2614,17 +2615,35 @@ public class MainActivity extends Activity {
     }
     void loadArtwork(String address) {
         final int request=++artworkRequestToken;
-        io.execute(() -> {
+        final String original=address==null?"":address.trim().replace("http://","https://");
+        if(original.isEmpty())return;
+        Bitmap cached=artworkCache.get(original);
+        if(cached!=null){cover.setImageBitmap(cached);cover.setVisibility(View.VISIBLE);coverFrame.setVisibility(View.VISIBLE);extractColor(cached);return;}
+        artworkIo.execute(() -> {
+            HttpURLConnection c=null;
             try {
-                HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
-                c.setConnectTimeout(10000); c.setReadTimeout(10000);
-                BitmapFactory.Options options=new BitmapFactory.Options();
-                options.inSampleSize=2;
-                Bitmap b;
-                try(InputStream in=c.getInputStream()) { b=BitmapFactory.decodeStream(in,null,options); }
-                finally { c.disconnect(); }
-                if(b!=null) runOnUiThread(() -> { if(request!=artworkRequestToken)return; cover.setImageBitmap(b);cover.setVisibility(View.VISIBLE);coverFrame.setVisibility(View.VISIBLE); extractColor(b); });
-            } catch(Exception ignored) { }
+                String optimized=original;
+                java.net.URL parsed=new java.net.URL(original);
+                String host=parsed.getHost().toLowerCase(java.util.Locale.ROOT);
+                if(host.endsWith("music.126.net") && !original.contains("param=")) optimized=original+(original.contains("?")?"&":"?")+"param=512y512";
+                c=(HttpURLConnection)new URL(optimized).openConnection();
+                c.setConnectTimeout(4500); c.setReadTimeout(6000);
+                c.setInstanceFollowRedirects(true);
+                c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 7.1.2) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36");
+                c.setRequestProperty("Referer","https://music.163.com/");
+                BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=2;
+                Bitmap bitmap;
+                try(InputStream in=c.getInputStream()){bitmap=BitmapFactory.decodeStream(in,null,options);}
+                if(bitmap!=null){
+                    artworkCache.put(original,bitmap);
+                    runOnUiThread(() -> {
+                        if(request!=artworkRequestToken)return;
+                        cover.setImageBitmap(bitmap);cover.setVisibility(View.VISIBLE);coverFrame.setVisibility(View.VISIBLE);
+                        extractColor(bitmap);
+                    });
+                }
+            } catch(Exception ignored) {
+            } finally {if(c!=null)c.disconnect();}
         });
     }
     void startSecurityVerification(JSONObject challenge, String base) {
