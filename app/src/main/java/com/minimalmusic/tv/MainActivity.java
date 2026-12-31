@@ -1408,7 +1408,7 @@ public class MainActivity extends Activity {
                         String episodeArt=program.optString("coverUrl",program.optString("picUrl",art));
                         LinearLayout item=new LinearLayout(this);item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(dp(6),dp(6),dp(6),dp(6));item.setFocusable(true);item.setClickable(true);applyTvFocus(item,false);
                         ImageView cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(bg(0xffeee9e1,7));item.addView(cover,new LinearLayout.LayoutParams(dp(48),dp(48)));if(episodeArt!=null&&episodeArt.startsWith("http"))loadSmallArtwork(episodeArt,cover);
-                        LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setPadding(dp(10),0,0,0);LinearLayout episodeTitleLine=new LinearLayout(this);episodeTitleLine.setOrientation(LinearLayout.HORIZONTAL);episodeTitleLine.setGravity(Gravity.CENTER_VERTICAL);TextView episodeTitle=label(name,13,0xff20334b);fitTitleText(episodeTitle,6,13);episodeTitleLine.addView(episodeTitle,new LinearLayout.LayoutParams(0,-2,1));if(isCurrentPodcastProgram(program.optLong("id"),songId)){TextView playingMark=label("▶ 正在播放",11,0xffc78354);playingMark.setGravity(Gravity.CENTER_VERTICAL);episodeTitleLine.addView(playingMark,new LinearLayout.LayoutParams(-2,-2));}details.addView(episodeTitleLine,new LinearLayout.LayoutParams(-1,-2));details.addView(label(duration>0?(duration/60000)+" 分钟":"播客单集",11,0xff99948b));item.addView(details,new LinearLayout.LayoutParams(0,-2,1));
+                        LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setPadding(dp(10),0,0,0);LinearLayout episodeTitleLine=new LinearLayout(this);episodeTitleLine.setOrientation(LinearLayout.HORIZONTAL);episodeTitleLine.setGravity(Gravity.CENTER_VERTICAL);TextView episodeTitle=label(name,13,0xff20334b);fitTitleText(episodeTitle,6,13);episodeTitleLine.addView(episodeTitle,new LinearLayout.LayoutParams(0,-2,1));if(isCurrentPodcastProgram(program.optLong("id"),songId)){TextView playingMark=label("▶",14,0xffc78354);playingMark.setGravity(Gravity.CENTER_VERTICAL);episodeTitleLine.addView(playingMark,new LinearLayout.LayoutParams(-2,-2));}details.addView(episodeTitleLine,new LinearLayout.LayoutParams(-1,-2));details.addView(label(duration>0?(duration/60000)+" 分钟":"播客单集",11,0xff99948b));item.addView(details,new LinearLayout.LayoutParams(0,-2,1));
                         item.setOnClickListener(v -> {
                             if(songId>0){int selected=queueIds.indexOf(songId);if(selected>=0)queueIndex=selected;currentPodcastRadioId=rid;currentPodcastName=radioName;currentPodcastHost=podcastHost;currentPodcastProgramId=program.optLong("id");currentIsPodcast=true;playSong(songId,name,podcastHost,episodeArt);}
                             else playbackState.setText("此节目没有可用的标准音频资源");
@@ -1533,7 +1533,7 @@ public class MainActivity extends Activity {
                         TextView songArtist=label(singer.isEmpty()?"":singer,9,0xff99948b);
                         LinearLayout titleLine=new LinearLayout(this);titleLine.setOrientation(LinearLayout.HORIZONTAL);titleLine.setGravity(Gravity.CENTER_VERTICAL);
                         titleLine.addView(songTitle,new LinearLayout.LayoutParams(0,-2,1));
-                        if(isCurrentSong(sid)) titleLine.addView(playingMark,new LinearLayout.LayoutParams(-2,-2));
+                        if(endpoint.equals("/user/playlist") ? playlistContainsCurrentSong(item) : isCurrentSong(sid)) titleLine.addView(label("▶",14,0xffc78354),new LinearLayout.LayoutParams(-2,-2));
                         textCol.addView(titleLine);
                         LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);
                         artistLp.topMargin=dp(0);textCol.addView(songArtist,artistLp);
@@ -1703,7 +1703,7 @@ public class MainActivity extends Activity {
                         LinearLayout titleLine=new LinearLayout(this);titleLine.setOrientation(LinearLayout.HORIZONTAL);titleLine.setGravity(Gravity.CENTER_VERTICAL);
                         TextView playlistSongTitle=label(sn,13,0xff20334b);setPlaybackMixedText(playlistSongTitle,sn);fitTitleText(playlistSongTitle,6,13);
                         titleLine.addView(playlistSongTitle,new LinearLayout.LayoutParams(0,-2,1));
-                        if(isCurrentSong(sid)) titleLine.addView(label("▶ 正在播放",11,0xffc78354),new LinearLayout.LayoutParams(-2,-2));
+                        if(isCurrentSong(sid)) titleLine.addView(label("▶",14,0xffc78354),new LinearLayout.LayoutParams(-2,-2));
                         textCol.addView(titleLine);
                         TextView artistLine=label(singer,12,0xff99948b);
                         LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(1);
@@ -1952,6 +1952,7 @@ public class MainActivity extends Activity {
                 else playSimilarSongs();
             }).setNegativeButton("关闭",null).show();
     }
+    boolean playlistContainsCurrentSong(JSONObject playlist){long playing=currentSongId;if(playing<=0||playlist==null)return false;JSONArray trackIds=playlist.optJSONArray("trackIds");if(trackIds==null)return false;for(int i=0;i<trackIds.length();i++){Object value=trackIds.opt(i);long id=value instanceof JSONObject?((JSONObject)value).optLong("id"):trackIds.optLong(i);if(id==playing)return true;}return false;}
     boolean isCurrentSong(long songId){return songId>0&&(songId==currentSongId||songId==currentSongId());}
     boolean isCurrentPodcastProgram(long programId,long songId){return currentIsPodcast&&programId>0&&programId==currentPodcastProgramId&&(songId<=0||isCurrentSong(songId));}
     long currentSongId(){return queueIndex>=0&&queueIndex<queueIds.size()?queueIds.get(queueIndex):0;}
