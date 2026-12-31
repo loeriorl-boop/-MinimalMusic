@@ -121,8 +121,8 @@ public class MainActivity extends Activity {
         String safe=value==null?"":value;
         android.text.SpannableString styled=new android.text.SpannableString(safe);
         android.graphics.Typeface latin;
-        try { latin=android.graphics.Typeface.create(android.graphics.Typeface.createFromAsset(getAssets(),"fonts/Inter.ttf"),android.graphics.Typeface.BOLD); }
-        catch(RuntimeException e) { latin=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD); }
+        try { latin=android.graphics.Typeface.create(android.graphics.Typeface.createFromAsset(getAssets(),"fonts/Inter.ttf"),android.graphics.Typeface.NORMAL); }
+        catch(RuntimeException e) { latin=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.NORMAL); }
         final android.graphics.Typeface latinFaceAll=latin;
         int start=-1;
         for(int i=0;i<safe.length();i++) {
