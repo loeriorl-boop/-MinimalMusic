@@ -1069,7 +1069,7 @@ public class MainActivity extends Activity {
                         LinearLayout textCol=new LinearLayout(this);
                         textCol.setOrientation(LinearLayout.VERTICAL);
                         textCol.setPadding(dp(13),0,0,0);
-                        textCol.addView(label(name,15,0xff20334b));
+                        TextView homeSearchSongTitle=label(name,15,0xff20334b);setPlaybackMixedText(homeSearchSongTitle,name);textCol.addView(homeSearchSongTitle);
                         TextView artistLine=label(singer,9,0xff99948b);
                         LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);
                         artistLp.topMargin=dp(3); textCol.addView(artistLine,artistLp);
@@ -1345,7 +1345,7 @@ public class MainActivity extends Activity {
                         LinearLayout textCol=new LinearLayout(this);
                         textCol.setOrientation(LinearLayout.VERTICAL);
                         textCol.setPadding(dp(13),0,0,0);
-                        TextView songTitle=label(name,12,0xff20334b);
+                        TextView songTitle=label(name,12,0xff20334b);setPlaybackMixedText(songTitle,name);
                         TextView playingMark=label("▶ 正在播放",11,0xffc78354);
                         playingMark.setGravity(Gravity.CENTER_VERTICAL);
                         TextView songArtist=label(singer.isEmpty()?"":singer,9,0xff99948b);
@@ -1481,7 +1481,7 @@ public class MainActivity extends Activity {
                         textCol.setOrientation(LinearLayout.VERTICAL);
                         textCol.setPadding(dp(13),0,0,0);
                         LinearLayout titleLine=new LinearLayout(this);titleLine.setOrientation(LinearLayout.HORIZONTAL);titleLine.setGravity(Gravity.CENTER_VERTICAL);
-                        TextView playlistSongTitle=label(sn,13,0xff20334b);
+                        TextView playlistSongTitle=label(sn,13,0xff20334b);setPlaybackMixedText(playlistSongTitle,sn);
                         titleLine.addView(playlistSongTitle,new LinearLayout.LayoutParams(0,-2,1));
                         if(sid==currentSongId) titleLine.addView(label("▶ 正在播放",11,0xffc78354),new LinearLayout.LayoutParams(-2,-2));
                         textCol.addView(titleLine);
