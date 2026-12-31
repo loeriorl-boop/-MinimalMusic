@@ -1538,7 +1538,9 @@ public class MainActivity extends Activity {
                         TextView songArtist=label(singer.isEmpty()?"":singer,9,0xff99948b);
                         LinearLayout titleLine=new LinearLayout(this);titleLine.setOrientation(LinearLayout.HORIZONTAL);titleLine.setGravity(Gravity.CENTER_VERTICAL);
                         titleLine.addView(songTitle,new LinearLayout.LayoutParams(0,-2,1));
-                        if(endpoint.equals("/user/playlist") ? (item.optLong("id")==currentPlaybackPlaylistId && currentPlaybackPlaylistId>0) : isCurrentSong(sid)) titleLine.addView(label("▶",14,0xffc78354),new LinearLayout.LayoutParams(-2,-2));
+                        titleLine.setTag(endpoint.equals("/user/playlist")?"playlist:"+sid:"song:"+sid);
+                        TextView homePlayingMark=label("▶",14,0xffc78354);homePlayingMark.setVisibility(View.GONE);titleLine.addView(homePlayingMark,new LinearLayout.LayoutParams(-2,-2));
+                        homePlayingMark.setVisibility(endpoint.equals("/user/playlist")?(sid==currentPlaybackPlaylistId&&currentPlaybackPlaylistId>0?View.VISIBLE:View.GONE):(isCurrentSong(sid)?View.VISIBLE:View.GONE));
                         textCol.addView(titleLine);
                         LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);
                         artistLp.topMargin=dp(0);textCol.addView(songArtist,artistLp);
@@ -1708,7 +1710,7 @@ public class MainActivity extends Activity {
                         LinearLayout titleLine=new LinearLayout(this);titleLine.setOrientation(LinearLayout.HORIZONTAL);titleLine.setGravity(Gravity.CENTER_VERTICAL);
                         TextView playlistSongTitle=label(sn,13,0xff20334b);setPlaybackMixedText(playlistSongTitle,sn);fitTitleText(playlistSongTitle,6,13);
                         titleLine.addView(playlistSongTitle,new LinearLayout.LayoutParams(0,-2,1));
-                        if(isCurrentSong(sid)) titleLine.addView(label("▶",14,0xffc78354),new LinearLayout.LayoutParams(-2,-2));
+                        titleLine.setTag("song:"+sid);TextView playlistPlayingMark=label("▶",14,0xffc78354);playlistPlayingMark.setVisibility(isCurrentSong(sid)?View.VISIBLE:View.GONE);titleLine.addView(playlistPlayingMark,new LinearLayout.LayoutParams(-2,-2));
                         textCol.addView(titleLine);
                         TextView artistLine=label(singer,12,0xff99948b);
                         LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(1);
@@ -1956,6 +1958,17 @@ public class MainActivity extends Activity {
                 else if(w==1)showCurrentAlbum();
                 else playSimilarSongs();
             }).setNegativeButton("关闭",null).show();
+    }
+    void refreshCurrentPlaybackMarkers(){if(results!=null)refreshPlaybackMarkersInView(results);}
+    void refreshPlaybackMarkersInView(View view){
+        if(view instanceof LinearLayout){LinearLayout line=(LinearLayout)view;Object tag=line.getTag();
+            if(tag instanceof String){String key=(String)tag;boolean show=false;
+                if(key.startsWith("song:")){try{show=Long.parseLong(key.substring(5))==currentSongId;}catch(Exception ignored){}}
+                else if(key.startsWith("playlist:")){try{show=Long.parseLong(key.substring(9))==currentPlaybackPlaylistId&&currentPlaybackPlaylistId>0;}catch(Exception ignored){}}
+                for(int i=0;i<line.getChildCount();i++){View child=line.getChildAt(i);if(child instanceof TextView&&"▶".contentEquals(((TextView)child).getText()))child.setVisibility(show?View.VISIBLE:View.GONE);}
+            }
+            for(int i=0;i<line.getChildCount();i++)refreshPlaybackMarkersInView(line.getChildAt(i));
+        }
     }
     boolean playlistContainsCurrentSong(JSONObject playlist){long playing=currentSongId;if(playing<=0||playlist==null)return false;JSONArray trackIds=playlist.optJSONArray("trackIds");if(trackIds==null)return false;for(int i=0;i<trackIds.length();i++){Object value=trackIds.opt(i);long id=value instanceof JSONObject?((JSONObject)value).optLong("id"):trackIds.optLong(i);if(id==playing)return true;}return false;}
     boolean isCurrentSong(long songId){return songId>0&&(songId==currentSongId||songId==currentSongId());}
@@ -2703,6 +2716,7 @@ public class MainActivity extends Activity {
         if(id<=0) return;
         modeRequestToken++;
         currentSongId=id;
+        refreshCurrentPlaybackMarkers();
         currentAlbumId=0;
         currentArtistId=0;
         int existing=queueIds.indexOf(id);
