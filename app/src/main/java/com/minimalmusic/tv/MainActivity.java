@@ -1703,7 +1703,7 @@ public class MainActivity extends Activity {
                         LinearLayout titleLine=new LinearLayout(this);titleLine.setOrientation(LinearLayout.HORIZONTAL);titleLine.setGravity(Gravity.CENTER_VERTICAL);
                         TextView playlistSongTitle=label(sn,13,0xff20334b);setPlaybackMixedText(playlistSongTitle,sn);fitTitleText(playlistSongTitle,6,13);
                         titleLine.addView(playlistSongTitle,new LinearLayout.LayoutParams(0,-2,1));
-                        if(sid==currentSongId) titleLine.addView(label("▶ 正在播放",11,0xffc78354),new LinearLayout.LayoutParams(-2,-2));
+                        if(sid==currentSongId || (i<queueIds.size() && queueIds.get(i)==currentSongId)) titleLine.addView(label("▶ 正在播放",11,0xffc78354),new LinearLayout.LayoutParams(-2,-2));
                         textCol.addView(titleLine);
                         TextView artistLine=label(singer,12,0xff99948b);
                         LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);artistLp.topMargin=dp(1);
@@ -2502,9 +2502,16 @@ public class MainActivity extends Activity {
                 LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
                 card.setPadding(dp(13),dp(12),dp(13),dp(12));card.setBackground(bg(0xffffffff,10));
                 LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
-                TextView avatar=label(nickname.isEmpty()?"云":nickname.substring(0,1),14,0xffa66b48);
-                avatar.setGravity(Gravity.CENTER);avatar.setBackground(bg(0xffffe8d8,30));
-                row.addView(avatar,new LinearLayout.LayoutParams(dp(34),dp(34)));
+                String avatarUrl=user.optString("avatarUrl",user.optString("avatar",""));
+                ImageView avatar=new ImageView(this);avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                android.graphics.drawable.GradientDrawable avatarShape=new android.graphics.drawable.GradientDrawable();
+                avatarShape.setShape(android.graphics.drawable.GradientDrawable.OVAL);avatarShape.setColor(0xffffe8d8);
+                avatar.setBackground(avatarShape);avatar.setClipToOutline(true);
+                avatar.setContentDescription(nickname+"的头像");
+                LinearLayout.LayoutParams avatarLp=new LinearLayout.LayoutParams(dp(38),dp(38));
+                row.addView(avatar,avatarLp);
+                if(avatarUrl.startsWith("http"))loadSmallArtwork(avatarUrl,avatar);
+                else {avatar.setImageDrawable(null);avatar.setBackground(avatarShape);}
                 TextView name=label(nickname,13,0xff344052);name.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
                 LinearLayout.LayoutParams nameLp=new LinearLayout.LayoutParams(0,-2,1);nameLp.leftMargin=dp(10);row.addView(name,nameLp);
                 TextView likes=label("♡  "+likedCount,12,0xff9a948a);likes.setGravity(Gravity.CENTER_VERTICAL);row.addView(likes);
