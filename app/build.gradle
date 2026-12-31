@@ -17,7 +17,7 @@ android {
         minSdk 23
         targetSdk 28
         versionCode 18
-        versionName '1.15-PingFang-style'
+        versionName '1.15'
     }
 
     // Keep both legacy v1 and v2 signatures for Android 7.1 compatibility.
