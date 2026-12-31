@@ -72,6 +72,33 @@ public class MainActivity extends Activity {
         File file=persistentCacheFile("artwork_hd_cache_v2",key);
         try(FileOutputStream out=new FileOutputStream(file)){bitmap.compress(Bitmap.CompressFormat.PNG,100,out);out.flush();}catch(Exception ignored){}
     }
+    private Bitmap loadPersistentPodcastArtwork(String key) {
+        File file=persistentCacheFile("podcast_artwork_hd_v1",key);
+        if(!file.isFile())return null;
+        try { BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=1;return BitmapFactory.decodeFile(file.getAbsolutePath(),options); }
+        catch(Exception ignored){return null;}
+    }
+    private void savePersistentPodcastArtwork(String key,Bitmap bitmap) {
+        if(bitmap==null)return;
+        File file=persistentCacheFile("podcast_artwork_hd_v1",key);
+        try(FileOutputStream out=new FileOutputStream(file)){bitmap.compress(Bitmap.CompressFormat.PNG,100,out);out.flush();}catch(Exception ignored){}
+    }
+    private String highResolutionArtworkUrl(String address) {
+        try {
+            URL url=new URL(address);
+            if(!url.getHost().toLowerCase(java.util.Locale.ROOT).endsWith("music.126.net"))return address;
+            String query=url.getQuery();StringBuilder clean=new StringBuilder();
+            if(query!=null)for(String part:query.split("&"))if(!part.startsWith("param=")){if(clean.length()>0)clean.append("&");clean.append(part);}
+            if(clean.length()>0)clean.append("&");clean.append("param=1200y1200");
+            return new URL(url.getProtocol(),url.getHost(),url.getPort(),url.getPath()+"?"+clean.toString()).toString();
+        } catch(Exception ignored){return address;}
+    }
+    private void animatePageTransition(View target) {
+        if(target==null || target.getVisibility()!=View.VISIBLE)return;
+        target.animate().cancel();
+        target.setAlpha(0.72f);target.setTranslationY(dp(9));
+        target.animate().alpha(1f).translationY(0f).setDuration(220L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    }
     private Bitmap loadPersistentThumbnail(String key) {
         File file=persistentCacheFile("artwork_thumbnail_cache",key);
         if(!file.isFile())return null;
@@ -2074,7 +2101,7 @@ public class MainActivity extends Activity {
             results.addView(row,new LinearLayout.LayoutParams(-1,-2));
             View line=new View(this);line.setBackgroundColor(0xffeee9e1);results.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
         }
-        results.post(()->{if(results.getChildCount()>1)results.getChildAt(1).requestFocus();});
+        results.post(()->{animatePageTransition(results);if(results.getChildCount()>1)results.getChildAt(1).requestFocus();});
     }
     void showAlbumPlayOptions(JSONArray tracks,String albumName){
         new android.app.AlertDialog.Builder(this).setTitle("播放专辑")
@@ -2414,6 +2441,7 @@ public class MainActivity extends Activity {
         if(playbackState!=null) playbackState.setVisibility(View.GONE);
         if(right!=null) right.setFocusable(false);
         getWindow().getDecorView().setSystemUiVisibility(5894 | 1024 | 512);
+        animatePageTransition(right);
     }
     void leaveImmersivePlayback() {
         immersivePlayback = false;
@@ -2447,6 +2475,7 @@ public class MainActivity extends Activity {
         if(right!=null) right.setFocusable(true);
         if(results!=null && results.getChildCount()>0) results.getChildAt(0).requestFocus();
         else if(searchInput!=null) searchInput.requestFocus();
+        animatePageTransition(right);
     }
     @Override public void onBackPressed() {
         if(queuePanel!=null){((android.view.ViewGroup)getWindow().getDecorView()).removeView(queuePanel);queuePanel=null;return;}
@@ -2719,17 +2748,21 @@ public class MainActivity extends Activity {
         final int request=++artworkRequestToken;
         final String original=address==null?"":address.trim().replace("http://","https://");
         if(original.isEmpty())return;
-        Bitmap cached=artworkCache.get(original);
+        final boolean podcastArtwork=currentIsPodcast;
+        final String cacheKey=podcastArtwork?original+"#podcast-hd":original;
+        Bitmap cached=artworkCache.get(cacheKey);
         if(cached!=null){showArtworkWithFade(cached);extractColor(cached);return;}
         artworkIo.execute(() -> {
             HttpURLConnection c=null;
             try {
-                Bitmap disk=loadPersistentArtwork(original,1);
-                if(disk!=null){artworkCache.put(original,disk);runOnUiThread(() -> {if(request==artworkRequestToken){showArtworkWithFade(disk);extractColor(disk);}});return;}
-                String optimized=original;
-                java.net.URL parsed=new java.net.URL(original);
-                String host=parsed.getHost().toLowerCase(java.util.Locale.ROOT);
-                if(host.endsWith("music.126.net") && !original.contains("param=")) optimized=original+(original.contains("?")?"&":"?")+"param=1000y1000";
+                Bitmap disk=podcastArtwork?loadPersistentPodcastArtwork(original):loadPersistentArtwork(original,1);
+                if(disk!=null){artworkCache.put(cacheKey,disk);runOnUiThread(() -> {if(request==artworkRequestToken){showArtworkWithFade(disk);extractColor(disk);}});return;}
+                String optimized=podcastArtwork?highResolutionArtworkUrl(original):original;
+                if(!podcastArtwork) {
+                    java.net.URL parsed=new java.net.URL(original);
+                    String host=parsed.getHost().toLowerCase(java.util.Locale.ROOT);
+                    if(host.endsWith("music.126.net") && !original.contains("param=")) optimized=original+(original.contains("?")?"&":"?")+"param=1000y1000";
+                }
                 c=(HttpURLConnection)new URL(optimized).openConnection();
                 c.setConnectTimeout(4500); c.setReadTimeout(6000);
                 c.setInstanceFollowRedirects(true);
@@ -2739,8 +2772,8 @@ public class MainActivity extends Activity {
                 Bitmap bitmap;
                 try(InputStream in=c.getInputStream()){bitmap=BitmapFactory.decodeStream(in,null,options);}
                 if(bitmap!=null){
-                    artworkCache.put(original,bitmap);
-                    savePersistentArtwork(original,bitmap);
+                    artworkCache.put(cacheKey,bitmap);
+                    if(podcastArtwork)savePersistentPodcastArtwork(original,bitmap);else savePersistentArtwork(original,bitmap);
                     runOnUiThread(() -> {
                         if(request!=artworkRequestToken)return;
                         showArtworkWithFade(bitmap);
