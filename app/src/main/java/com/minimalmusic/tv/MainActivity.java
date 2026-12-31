@@ -54,8 +54,9 @@ public class MainActivity extends Activity {
         if(!file.isFile())return null;
         try {
             if(System.currentTimeMillis()-file.lastModified()>900000L){file.delete();return null;}
-            byte[] bytes=java.nio.file.Files.readAllBytes(file.toPath());
-            JSONObject data=new JSONObject(new String(bytes,"UTF-8"));
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            try(FileInputStream in=new FileInputStream(file)){byte[] buffer=new byte[4096];int count;while((count=in.read(buffer))!=-1)bytes.write(buffer,0,count);}
+            JSONObject data=new JSONObject(new String(bytes.toByteArray(),"UTF-8"));
             fastListCache.put(key,new FastListCacheEntry(data));
             return data;
         } catch(Exception ignored){return null;}
