@@ -2420,7 +2420,7 @@ public class MainActivity extends Activity {
         final int requestToken=++playbackRequestToken;
         final int coverToken=++artworkRequestToken;
         if(cover!=null){cover.setImageDrawable(null);cover.setVisibility(View.GONE);coverFrame.setVisibility(View.GONE);}
-        playbackState.setText("正在连接歌曲…");
+        // Keep the existing playback status unchanged while a new track is resolving.
         setPlaybackMixedText(title,name==null||name.trim().isEmpty()||"未知歌曲".equals(name)?"正在获取歌曲信息":name);
         title.setSingleLine(true);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         setPlaybackMixedText(artist,singer);
@@ -2470,8 +2470,7 @@ public class MainActivity extends Activity {
                             player.addListener(new Player.Listener() {
                                 @Override public void onPlaybackStateChanged(int state) {
                                     if(playbackState==null)return;
-                                    if(state==Player.STATE_BUFFERING) playbackState.setText("正在缓冲…");
-                                    else if(state==Player.STATE_READY) playbackState.setText(player!=null&&player.isPlaying()?"正在播放":"已准备就绪");
+                                    if(state==Player.STATE_READY) playbackState.setText(player!=null&&player.isPlaying()?"正在播放":"已准备就绪");
                                     else if(state==Player.STATE_ENDED) {
                                         if(playbackState!=null) playbackState.setText("播放结束");
                                         long endedDuration=player==null?0:player.getDuration();long endedPosition=player==null?0:player.getCurrentPosition();
