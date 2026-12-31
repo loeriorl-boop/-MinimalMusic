@@ -428,13 +428,16 @@ public class MainActivity extends Activity {
         loginHeading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);loginPanel.addView(loginHeading);
         TextView loginHint=label("使用网易云网页登录，或导入已有登录凭证",12,0xff898781);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(7);loginPanel.addView(loginHint,p);
+        TextView qrLogin=actionText("扫码登录网易云音乐");
+        p=new LinearLayout.LayoutParams(-1,dp(46));p.topMargin=dp(18);loginPanel.addView(qrLogin,p);
+        qrLogin.setOnClickListener(v->startQrLogin());
         TextView webLogin=actionText("打开网易云登录页面");
-        p=new LinearLayout.LayoutParams(-1,dp(46));p.topMargin=dp(18);loginPanel.addView(webLogin,p);
+        p=new LinearLayout.LayoutParams(-1,dp(42));p.topMargin=dp(8);loginPanel.addView(webLogin,p);
         webLogin.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showNeteaseWebLogin();});
         TextView importCookie=actionText("导入已有账号 Cookie");
-        p=new LinearLayout.LayoutParams(-1,dp(36));p.topMargin=dp(9);loginPanel.addView(importCookie,p);
+        p=new LinearLayout.LayoutParams(-1,dp(36));p.topMargin=dp(7);loginPanel.addView(importCookie,p);
         importCookie.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showCookieImportDialog();});
-        status=label("短信验证码接口当前受到网易云安全拦截（-462），暂不显示不可用的短信/扫码入口。",12,0xffc78354);
+        status=label("可使用网易云 APP 扫码登录，也可选择网页登录或导入 Cookie。",12,0xffc78354);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(14);loginPanel.addView(status,p);
         serverInput=new EditText(this);serverInput.setSingleLine(true);serverInput.setTextSize(12);
         serverInput.setHint("网易云 API 地址");
@@ -892,6 +895,15 @@ public class MainActivity extends Activity {
         message=message.replaceAll("[\\r\\n]+"," ").trim();
         if(message.length()>110) message=message.substring(0,110);
         return message;
+    }
+    void startQrLogin() {
+        manualLoginMode=false;
+        securityVerificationStarted=false;
+        if(poller!=null){poller.shutdownNow();poller=null;}
+        if(securityPoller!=null){securityPoller.shutdownNow();securityPoller=null;}
+        if(qr!=null){qr.setVisibility(View.VISIBLE);qr.setImageDrawable(null);}
+        if(status!=null)status.setText("正在向网易云申请登录二维码…");
+        startLogin();
     }
     void startLogin() {
         if(manualLoginMode) return;
