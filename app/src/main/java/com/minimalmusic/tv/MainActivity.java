@@ -31,6 +31,8 @@ public class MainActivity extends Activity {
         @Override protected int sizeOf(String key,Bitmap value){return Math.max(1,value.getByteCount()/1024);}
     };
     private volatile int libraryRequestToken = 0;
+    private volatile int playlistRequestToken = 0;
+    private ScrollView libraryScroll;
     private LinearLayout root, right, playbackControls, playbackTransport;
     private View playbackSpacer, playbackTopSpacer, playbackBottomSpacer, playbackMetadataSpacer;
     private FrameLayout left, coverFrame, queuePanel;
@@ -395,6 +397,8 @@ public class MainActivity extends Activity {
         TextView features=actionText("音乐库与功能");p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(8);searchRow.addView(features,p);
         features.setOnClickListener(v->showFeatureMenu());
         ScrollView scroll=new ScrollView(this);
+        libraryScroll=scroll;
+        scroll.setOnScrollChangeListener((View v,int x,int y,int oldX,int oldY)->loadVisiblePlaylistArtwork());
         scroll.setFocusable(false);
         scroll.setFocusableInTouchMode(false);
         results=new LinearLayout(this);results.setOrientation(LinearLayout.VERTICAL);
@@ -1464,12 +1468,14 @@ public class MainActivity extends Activity {
         if(homeHeading!=null)homeHeading.setText(name);
         if(playlistHeading!=null)playlistHeading.setText(name);
         results.removeAllViews();
+        final int playlistToken=++playlistRequestToken;
         io.execute(() -> {
             try {
                 JSONObject response=get(apiBase+"/playlist/track/all?id="+id+"&limit=100");
                 JSONArray songs=response.optJSONArray("songs");
                 final JSONArray list=songs;
                 runOnUiThread(() -> {
+                    if(playlistToken!=playlistRequestToken)return;
                     results.removeAllViews();
                     if(list==null || list.length()==0){playbackState.setText("歌单暂无歌曲");return;}
                     queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIndex=-1;
@@ -1506,7 +1512,7 @@ public class MainActivity extends Activity {
                         thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
                         thumb.setBackground(bg(0xffeee9e1,6));
                         row.addView(thumb,new LinearLayout.LayoutParams(dp(32),dp(32)));
-                        if(art.startsWith("http"))loadSmallArtwork(art,thumb);
+                        if(art.startsWith("http"))thumb.setTag("pending:"+art);
                         LinearLayout textCol=new LinearLayout(this);
                         textCol.setOrientation(LinearLayout.VERTICAL);
                         textCol.setPadding(dp(13),0,0,0);
@@ -1532,6 +1538,7 @@ public class MainActivity extends Activity {
                         results.addView(row,rowLp);
                     }
                     playbackState.setText(name+" · "+list.length()+" 首");
+                    if(libraryScroll!=null)libraryScroll.post(this::loadVisiblePlaylistArtwork);
                 });
             } catch(Exception e){runOnUiThread(() -> playbackState.setText("歌单读取失败"));}
         });
@@ -2548,6 +2555,25 @@ public class MainActivity extends Activity {
                 });
             } catch(Exception e) { runOnUiThread(() -> playbackState.setText("获取播放地址失败："+e.getClass().getSimpleName())); }
         });
+    }
+    private void loadVisiblePlaylistArtwork() {
+        if(libraryScroll==null || results==null || results.getChildCount()==0)return;
+        int top=libraryScroll.getScrollY()-dp(160);
+        int bottom=libraryScroll.getScrollY()+libraryScroll.getHeight()+dp(160);
+        for(int i=0;i<results.getChildCount();i++){
+            View row=results.getChildAt(i);
+            if(row.getBottom()<top || row.getTop()>bottom)continue;
+            if(!(row instanceof LinearLayout))continue;
+            View first=((LinearLayout)row).getChildAt(0);
+            if(!(first instanceof ImageView))continue;
+            ImageView thumb=(ImageView)first;
+            Object tag=thumb.getTag();
+            if(tag instanceof String && ((String)tag).startsWith("pending:")){
+                String url=((String)tag).substring(8);
+                thumb.setTag(url);
+                loadSmallArtwork(url,thumb);
+            }
+        }
     }
     void loadSmallArtwork(String address, ImageView target) {
         if(address==null || address.trim().isEmpty()) return;
