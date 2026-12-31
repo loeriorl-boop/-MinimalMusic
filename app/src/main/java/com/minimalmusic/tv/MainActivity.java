@@ -1264,10 +1264,10 @@ public class MainActivity extends Activity {
                 TextView search=label("⌕  搜索更多播客",13,0xffc78354);search.setPadding(dp(8),dp(8),dp(8),dp(8));search.setFocusable(true);search.setClickable(true);search.setOnClickListener(v->{podcastSearchMode=true;if(searchInput!=null){searchInput.setText("");searchInput.setHint("输入播客名称");searchInput.requestFocus();}});results.addView(search,new LinearLayout.LayoutParams(-1,-2));
                 if(items.length()==0){playbackState.setText("暂时没有创建或订阅的播客");return;}
                 for(int i=0;i<items.length();i++){JSONObject radio=items.optJSONObject(i);if(radio==null)continue;long rid=radio.optLong("id");String name=radio.optString("name","播客");JSONObject dj=radio.optJSONObject("dj");String author=dj==null?"":dj.optString("nickname","");String pic=radio.optString("picUrl",radio.optString("coverUrl",""));
-                    LinearLayout item=new LinearLayout(this);item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(dp(6),dp(6),dp(6),dp(6));item.setFocusable(true);item.setClickable(true);applyTvFocus(item,false);
-                    ImageView cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(bg(0xffeee9e1,8));item.addView(cover,new LinearLayout.LayoutParams(dp(54),dp(54)));if(pic.startsWith("http"))loadSmallArtwork(pic,cover);
-                    LinearLayout names=new LinearLayout(this);names.setOrientation(LinearLayout.VERTICAL);names.setPadding(dp(11),0,0,0);names.addView(label(name,14,0xff20334b));names.addView(label(author,11,0xff99948b));item.addView(names,new LinearLayout.LayoutParams(0,-2,1));
-                    item.setOnClickListener(v->loadPodcastPrograms(rid,name,pic));results.addView(item,new LinearLayout.LayoutParams(-1,-2));
+                    LinearLayout item=new LinearLayout(this);item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(dp(6),0,dp(6),0);item.setFocusable(true);item.setClickable(true);applyTvFocus(item,false);
+                    ImageView cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(bg(0xffeee9e1,6));item.addView(cover,new LinearLayout.LayoutParams(dp(28),dp(28)));if(pic.startsWith("http"))loadSmallArtwork(pic,cover);
+                    LinearLayout names=new LinearLayout(this);names.setOrientation(LinearLayout.VERTICAL);names.setGravity(Gravity.CENTER_VERTICAL);names.setPadding(dp(11),0,0,0);names.addView(label(name,12,0xff20334b));names.addView(label(author,9,0xff99948b));item.addView(names,new LinearLayout.LayoutParams(0,-2,1));
+                    item.setOnClickListener(v->loadPodcastPrograms(rid,name,pic));results.addView(item,new LinearLayout.LayoutParams(-1,dp(36)));
                 }
                 playbackState.setText("我的播客 · "+items.length()+" 个（含自建与订阅）");
             });
