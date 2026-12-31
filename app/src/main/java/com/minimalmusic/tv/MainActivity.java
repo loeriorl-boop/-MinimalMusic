@@ -413,7 +413,7 @@ public class MainActivity extends Activity {
         libraryContentFrame.setClipToPadding(false);
         libraryContentFrame.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
         playlistLoadingOverlay=new FrameLayout(this);
-        playlistLoadingOverlay.setBackgroundColor(0x66505a70);
+        playlistLoadingOverlay.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         playlistLoadingOverlay.setVisibility(View.GONE);
         ProgressBar playlistSpinner=new ProgressBar(this);
         playlistSpinner.setIndeterminate(true);
