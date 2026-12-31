@@ -2625,13 +2625,13 @@ public class MainActivity extends Activity {
                 String optimized=original;
                 java.net.URL parsed=new java.net.URL(original);
                 String host=parsed.getHost().toLowerCase(java.util.Locale.ROOT);
-                if(host.endsWith("music.126.net") && !original.contains("param=")) optimized=original+(original.contains("?")?"&":"?")+"param=512y512";
+                if(host.endsWith("music.126.net") && !original.contains("param=")) optimized=original+(original.contains("?")?"&":"?")+"param=1000y1000";
                 c=(HttpURLConnection)new URL(optimized).openConnection();
                 c.setConnectTimeout(4500); c.setReadTimeout(6000);
                 c.setInstanceFollowRedirects(true);
                 c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 7.1.2) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36");
                 c.setRequestProperty("Referer","https://music.163.com/");
-                BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=2;
+                BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=1;
                 Bitmap bitmap;
                 try(InputStream in=c.getInputStream()){bitmap=BitmapFactory.decodeStream(in,null,options);}
                 if(bitmap!=null){
