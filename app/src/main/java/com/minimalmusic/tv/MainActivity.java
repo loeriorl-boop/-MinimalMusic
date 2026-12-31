@@ -1423,15 +1423,24 @@ public class MainActivity extends Activity {
             } catch(Exception e) { runOnUiThread(() -> playbackState.setText("读取播客节目失败："+exceptionSummary(e))); }
         });
     }
-    void loadLibrary(String label,String endpoint) {
-        currentLibraryLabel=label; currentLibraryEndpoint=endpoint;
-        currentPlaylistId=0; currentPlaylistName="";
-        if(playlistHeading!=null)playlistHeading.setText(label);
-        String path=endpoint;
-        if(endpoint.equals("/user/playlist") || endpoint.equals("/likelist") || endpoint.equals("/user/record")) {
-            if(accountUid<=0) { playbackState.setText("账号资料尚未读取，请重新登录"); return; }
-            if(endpoint.equals("/user/playlist")) path+="?uid="+accountUid+"&limit=100";
-            if(endpoint.equals("/likelist")) path+="?uid="+accountUid;
+    private JSONObject loadLikedSongsInPlaylistOrder() throws Exception {
+        String cacheKey="liked_playlist_ordered_v1:"+accountUid;
+        JSONObject cached=getFastListResponse(cacheKey);
+        if(cached!=null&&cached.optJSONArray("songs")!=null)return cached;
+        JSONArray ids=null;
+        // The special "liked songs" playlist's trackIds is the canonical playlist
+        // order. /likelist is retained as a fallback for API implementations that
+        // do not expose the special playlist through /user/playlist.
+        JSONObject userLists=getFastListResponse("library:/user/playlist?uid="+accountUid+"&limit=100");
+        if(userLists==null)userLists=get(apiBase+"/user/playlist?uid="+accountUid+"&limit=100");
+        JSONArray playlists=userLists.optJSONArray("playlist");
+        long likedPlaylistId=0;
+        if(playlists!=null)for(int i=0;i<playlists.length();i++){
+            JSONObject p=playlists.optJSONObject(i);if(p==null)continue;
+            if(p.optInt("specialType",0)==5||"我喜欢的音乐".equals(p.optString("name"))||"我喜欢的".equals(p.optString("name"))){li                if(endpoint.equals("/likelist")) {
+                    response=loadLikedSongsInPlaylistOrder();
+                }
+dpoint.equals("/likelist")) path+="?uid="+accountUid;
             if(endpoint.equals("/user/record")) path+="?uid="+accountUid+"&type=1";
         }
         final String requestPath=path;
