@@ -123,6 +123,7 @@ public class MainActivity extends Activity {
         android.graphics.Typeface latin;
         try { latin=android.graphics.Typeface.create(android.graphics.Typeface.createFromAsset(getAssets(),"fonts/Inter.ttf"),android.graphics.Typeface.BOLD); }
         catch(RuntimeException e) { latin=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD); }
+        final android.graphics.Typeface latinFaceAll=latin;
         int start=-1;
         for(int i=0;i<safe.length();i++) {
             int cp=safe.codePointAt(i);
@@ -130,8 +131,8 @@ public class MainActivity extends Activity {
             if(isLatin&&start<0)start=i;
             if(!isLatin&&start>=0) {
                 styled.setSpan(new android.text.style.MetricAffectingSpan(){
-                    @Override public void updateMeasureState(android.text.TextPaint p){p.setTypeface(latin);}
-                    @Override public void updateDrawState(android.text.TextPaint p){p.setTypeface(latin);}
+                    @Override public void updateMeasureState(android.text.TextPaint p){p.setTypeface(latinFaceAll);}
+                    @Override public void updateDrawState(android.text.TextPaint p){p.setTypeface(latinFaceAll);}
                 },start,i,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 start=-1;
             }
