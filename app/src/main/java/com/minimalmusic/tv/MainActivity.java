@@ -2681,7 +2681,7 @@ public class MainActivity extends Activity {
                 options.inSampleSize=4;
                 Bitmap bitmap;
                 try(InputStream in=connection.getInputStream()){bitmap=BitmapFactory.decodeStream(in,null,options);}
-                if(bitmap!=null){artworkCache.put(imageUrl,bitmap);savePersistentThumbnail(imageUrl);runOnUiThread(() -> {if(imageUrl.equals(target.getTag()))target.setImageBitmap(bitmap);});}
+                if(bitmap!=null){artworkCache.put(imageUrl,bitmap);savePersistentThumbnail(imageUrl,bitmap);runOnUiThread(() -> {if(imageUrl.equals(target.getTag()))target.setImageBitmap(bitmap);});}
             } catch(Exception ignored) {
                 if(address.startsWith("https://")) {
                     try {
