@@ -158,6 +158,7 @@ public class MainActivity extends Activity {
     private ImageView cover, qr;
     private TextView status, title, artist, albumInfo, playlistHeading, playbackNow, homeHeading, repeatTrackView, heartTrackView;
     private String currentLibraryLabel="我的歌单", currentLibraryEndpoint="/user/playlist", currentPlaylistName="";
+    private long currentPlaybackPlaylistId=0;
     private long currentPlaylistId=0;
     private EditText serverInput, searchInput;
     private TextView loginHeading;
@@ -1484,8 +1485,12 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if(libraryToken!=libraryRequestToken)return;
                     podcastQueueActive=false;currentIsPodcast=false;queuePodcastProgramIds.clear();
-                    queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIndex=0;shufflePlayedIds.clear();
-                    if(items!=null) for(int qi=0;qi<items.length();qi++) {
+                    // A playlist overview contains playlist summaries, not playable tracks.
+                    // Never replace the actual playback queue with playlist IDs.
+                    if(!endpoint.equals("/user/playlist")){
+                        queueIds.clear();queueNames.clear();queueArtists.clear();queueArts.clear();queueIndex=0;shufflePlayedIds.clear();
+                    }
+                    if(!endpoint.equals("/user/playlist") && items!=null) for(int qi=0;qi<items.length();qi++) {
                         JSONObject song=items.optJSONObject(qi);if(song==null)continue;
                         JSONObject nested=song.optJSONObject("song");if(nested!=null)song=nested;
                         long qid=song.optLong("id",song.optLong("resourceId",0));if(qid<=0)continue;
@@ -1533,7 +1538,7 @@ public class MainActivity extends Activity {
                         TextView songArtist=label(singer.isEmpty()?"":singer,9,0xff99948b);
                         LinearLayout titleLine=new LinearLayout(this);titleLine.setOrientation(LinearLayout.HORIZONTAL);titleLine.setGravity(Gravity.CENTER_VERTICAL);
                         titleLine.addView(songTitle,new LinearLayout.LayoutParams(0,-2,1));
-                        if(endpoint.equals("/user/playlist") ? playlistContainsCurrentSong(item) : isCurrentSong(sid)) titleLine.addView(label("▶",14,0xffc78354),new LinearLayout.LayoutParams(-2,-2));
+                        if(endpoint.equals("/user/playlist") ? (item.optLong("id")==currentPlaybackPlaylistId && currentPlaybackPlaylistId>0) : isCurrentSong(sid)) titleLine.addView(label("▶",14,0xffc78354),new LinearLayout.LayoutParams(-2,-2));
                         textCol.addView(titleLine);
                         LinearLayout.LayoutParams artistLp=new LinearLayout.LayoutParams(-1,-2);
                         artistLp.topMargin=dp(0);textCol.addView(songArtist,artistLp);
@@ -1674,7 +1679,7 @@ public class MainActivity extends Activity {
                      shuffleButton.setFocusable(true);
                     shuffleButton.setClickable(true);
                     applyTvFocus(shuffleButton,false);
-                    shuffleButton.setOnClickListener(v -> startShuffleFromCurrentQueue());
+                    shuffleButton.setOnClickListener(v -> {currentPlaybackPlaylistId=currentPlaylistId;startShuffleFromCurrentQueue();});
                     LinearLayout.LayoutParams shuffleLp=new LinearLayout.LayoutParams(-2,dp(23));
                     shuffleLp.topMargin=0;shuffleLp.bottomMargin=dp(2);
                     results.addView(shuffleButton,shuffleLp);
@@ -1710,7 +1715,7 @@ public class MainActivity extends Activity {
                         textCol.addView(artistLine,artistLp);
                         row.addView(textCol,new LinearLayout.LayoutParams(0,-2,1));
                         applyTvFocus(row,false);
-                        row.setOnClickListener(v -> {int qi=queueIds.indexOf(sid);if(qi>=0)queueIndex=qi;playSong(sid,sn,ss,art);});
+                        row.setOnClickListener(v -> {currentPlaybackPlaylistId=currentPlaylistId;int qi=queueIds.indexOf(sid);if(qi>=0)queueIndex=qi;playSong(sid,sn,ss,art);});
                         row.setOnLongClickListener(v -> {showSongQueueActions(sid,sn,ss,art);return true;});
                         row.setOnKeyListener((v,keyCode,event)->{
                             if(event.getAction()==KeyEvent.ACTION_UP && (keyCode==KeyEvent.KEYCODE_DPAD_CENTER || keyCode==KeyEvent.KEYCODE_ENTER || keyCode==KeyEvent.KEYCODE_NUMPAD_ENTER)){
