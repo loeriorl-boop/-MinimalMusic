@@ -459,9 +459,9 @@ public class MainActivity extends Activity {
          tvLoginFirstFocus=qrLogin;
         p=new LinearLayout.LayoutParams(-1,dp(46));p.topMargin=dp(18);loginPanel.addView(qrLogin,p);
         qrLogin.setOnClickListener(v->startQrLogin());
-        TextView webLogin=actionText("打开网易云登录页面");
-        p=new LinearLayout.LayoutParams(-1,dp(42));p.topMargin=dp(8);loginPanel.addView(webLogin,p);
-        webLogin.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showNeteaseWebLogin();});
+        TextView accountLogin=actionText("账号 / 密码登录");
+        p=new LinearLayout.LayoutParams(-1,dp(42));p.topMargin=dp(8);loginPanel.addView(accountLogin,p);
+        accountLogin.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showPasswordLogin(true);});
         TextView importCookie=actionText("导入已有账号 Cookie");
         p=new LinearLayout.LayoutParams(-1,dp(36));p.topMargin=dp(7);loginPanel.addView(importCookie,p);
         importCookie.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showCookieImportDialog();});
@@ -1131,31 +1131,48 @@ public class MainActivity extends Activity {
             }).setNegativeButton("取消",null).show();
     }
     void showPasswordLogin(boolean email) {
-        if(email) {
-            LinearLayout form=new LinearLayout(this);
-            form.setOrientation(LinearLayout.VERTICAL);
-            form.setPadding(dp(20),dp(8),dp(20),0);
-            EditText account=new EditText(this);
-            account.setSingleLine(true); account.setTextSize(16); account.setHint("网易云邮箱地址");
-            form.addView(account,new LinearLayout.LayoutParams(-1,dp(48)));
-            EditText password=new EditText(this);
-            password.setSingleLine(true); password.setTextSize(16); password.setInputType(129); password.setHint("网易云密码");
-            LinearLayout.LayoutParams passLp=new LinearLayout.LayoutParams(-1,dp(48)); passLp.topMargin=dp(8); form.addView(password,passLp);
-            new android.app.AlertDialog.Builder(this).setTitle("邮箱密码登录").setView(form)
-                .setPositiveButton("登录",(dialog,which)->performPasswordLogin(true,account.getText().toString().trim(),password.getText().toString()))
-                .setNegativeButton("取消",null).show();
-            return;
-        }
         LinearLayout form=new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(dp(20),dp(8),dp(20),0);
-        EditText phone=new EditText(this);
-        phone.setSingleLine(true); phone.setTextSize(16); phone.setInputType(3);
-        phone.setHint("手机号（默认 +86）");
-        form.addView(phone,new LinearLayout.LayoutParams(-1,dp(48)));
-        new android.app.AlertDialog.Builder(this).setTitle("手机号验证码登录").setView(form)
-            .setPositiveButton("获取验证码",(dialog,which)->sendPhoneCaptcha(phone.getText().toString().trim()))
-            .setNegativeButton("取消",null).show();
+        EditText account=new EditText(this);
+        account.setSingleLine(true);
+        account.setTextSize(16);
+        account.setHint("手机号（中国大陆）或网易云邮箱");
+        account.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        account.setFocusable(true);
+        account.setFocusableInTouchMode(true);
+        form.addView(account,new LinearLayout.LayoutParams(-1,dp(52)));
+        EditText password=new EditText(this);
+        password.setSingleLine(true);
+        password.setTextSize(16);
+        password.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        password.setHint("网易云密码");
+        password.setFocusable(true);
+        password.setFocusableInTouchMode(true);
+        LinearLayout.LayoutParams passLp=new LinearLayout.LayoutParams(-1,dp(52));
+        passLp.topMargin=dp(10);
+        form.addView(password,passLp);
+        android.app.AlertDialog loginDialog=new android.app.AlertDialog.Builder(this)
+            .setTitle("网易云账号登录")
+            .setView(form)
+            .setPositiveButton("登录",null)
+            .setNegativeButton("取消",null)
+            .create();
+        loginDialog.setOnShowListener(d->{
+            loginDialog.getButton(-1).setOnClickListener(v->{
+                String identity=account.getText().toString().trim();
+                String secret=password.getText().toString();
+                if(identity.isEmpty()||secret.isEmpty()){
+                    status.setText("请输入账号和密码");
+                    return;
+                }
+                boolean isPhone=identity.matches("[0-9+()\\\\- ]{7,20}");
+                loginDialog.dismiss();
+                performPasswordLogin(!isPhone,identity,secret);
+            });
+            account.requestFocus();
+        });
+        loginDialog.show();
     }
     String normalizeMainlandPhone(String input) {
         String digits=input.replaceAll("[^0-9]","");
