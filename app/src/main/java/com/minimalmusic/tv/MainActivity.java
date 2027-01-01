@@ -490,7 +490,7 @@ public class MainActivity extends Activity {
         playlistsTabView=label("歌单",14,0xffc78354);
         podcastsTabView=label("播客",14,0xff8e887f);
         for(TextView tab:new TextView[]{playlistsTabView,podcastsTabView}){
-            tab.setGravity(Gravity.CENTER);tab.setFocusable(true);tab.setClickable(true);
+            tab.setGravity(Gravity.CENTER);tab.setFocusable(true);tab.setFocusableInTouchMode(false);tab.setClickable(true);
             tab.setBackground(bg(0x00000000,8));
             homeTabs.addView(tab,new LinearLayout.LayoutParams(dp(82),-1));
             tab.setOnFocusChangeListener((v,focused)->v.setBackground(focused?bg(0xffffeadb,8):bg(0x00000000,8)));
@@ -654,6 +654,15 @@ public class MainActivity extends Activity {
             }
         });
     }
+    private boolean focusFirstTvControl(View view) {
+        if(view==null||view.getVisibility()!=View.VISIBLE||!view.isEnabled())return false;
+        if(view instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++)if(focusFirstTvControl(group.getChildAt(i)))return true;
+        }
+        if(view.isFocusable()&&view.isShown())return view.requestFocus();
+        return false;
+    }
     void showLoggedIn(String nickname) {
         setLoginLayout(false);
         if(loginPanel!=null) loginPanel.setVisibility(View.GONE);
@@ -663,7 +672,7 @@ public class MainActivity extends Activity {
         setPlaybackMixedText(artist,nickname);
         playbackState.setText("已连接网易云音乐");
         loadLibrary("我的歌单","/user/playlist");
-        appPanel.post(() -> { if(results!=null && results.getChildCount()>0) results.getChildAt(0).requestFocus(); });
+        appPanel.post(() -> focusFirstTvControl(results));
     }
     void setLoginLayout(boolean login) {
         // Login and home screens must not inherit the playback page's weighted spacers.
