@@ -463,6 +463,9 @@ public class MainActivity extends Activity {
          tvLoginFirstFocus=qrLogin;
         p=new LinearLayout.LayoutParams(-1,dp(46));p.topMargin=dp(18);loginPanel.addView(qrLogin,p);
         qrLogin.setOnClickListener(v->startQrLogin());
+        TextView webLogin=actionText("打开网易云网页登录");
+        p=new LinearLayout.LayoutParams(-1,dp(42));p.topMargin=dp(8);loginPanel.addView(webLogin,p);
+        webLogin.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showNeteaseWebLogin();});
         TextView accountLogin=actionText("账号 / 密码登录");
         p=new LinearLayout.LayoutParams(-1,dp(42));p.topMargin=dp(8);loginPanel.addView(accountLogin,p);
         accountLogin.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showPasswordLogin(true);});
