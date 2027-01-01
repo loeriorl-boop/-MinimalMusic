@@ -462,6 +462,9 @@ public class MainActivity extends Activity {
         TextView accountLogin=actionText("账号 / 密码登录");
         p=new LinearLayout.LayoutParams(-1,dp(42));p.topMargin=dp(8);loginPanel.addView(accountLogin,p);
         accountLogin.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showPasswordLogin(true);});
+        TextView phoneCaptchaLogin=actionText("手机号验证码登录");
+        p=new LinearLayout.LayoutParams(-1,dp(42));p.topMargin=dp(8);loginPanel.addView(phoneCaptchaLogin,p);
+        phoneCaptchaLogin.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showPasswordLogin(false);});
         TextView importCookie=actionText("导入已有账号 Cookie");
         p=new LinearLayout.LayoutParams(-1,dp(36));p.topMargin=dp(7);loginPanel.addView(importCookie,p);
         importCookie.setOnClickListener(v->{manualLoginMode=true;stopQrPollingForManualLogin();showCookieImportDialog();});
@@ -1166,7 +1169,7 @@ public class MainActivity extends Activity {
                     status.setText("请输入账号和密码");
                     return;
                 }
-                boolean isPhone=identity.matches("[0-9+()\\\\- ]{7,20}");
+                boolean isPhone=!identity.contains("@") && identity.replaceAll("[^0-9]","").length()>=7;
                 loginDialog.dismiss();
                 performPasswordLogin(!isPhone,identity,secret);
             });
