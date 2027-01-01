@@ -204,6 +204,10 @@ public class MainActivity extends Activity {
     private volatile boolean manualLoginMode = false;
     private String pendingPhoneCaptchaPhone = "";
     private String pendingPhoneCaptchaCode = "";
+    private boolean pendingPasswordLogin = false;
+    private boolean pendingPasswordLoginEmail = false;
+    private String pendingPasswordAccount = "";
+    private String pendingPasswordSecret = "";
     private int panelColor = 0xff596477;
     private boolean immersivePlayback = false;
     private boolean embeddedContentPage = false;
@@ -1282,6 +1286,15 @@ public class MainActivity extends Activity {
                 String query=URLEncoder.encode(account,"UTF-8")+"&password="+URLEncoder.encode(password,"UTF-8");
                 JSONObject result=get(apiBase+endpoint+query+"&timestamp="+System.currentTimeMillis());
                 int code=result.optInt("code",0);
+                if(code == -462) {
+                    pendingPasswordLogin = true;
+                    pendingPasswordLoginEmail = email;
+                    pendingPasswordAccount = account;
+                    pendingPasswordSecret = password;
+                    runOnUiThread(() -> status.setText("网易云要求完成安全验证，正在生成验证二维码…"));
+                    startSecurityVerification(result, apiBase);
+                    return;
+                }
                 if(code!=200)throw new IOException(result.optString("message",result.optString("msg","登录未成功，服务端未接受账号信息")));
                 JSONObject accountInfo=get(apiBase+"/user/account");
                 JSONObject profile=accountInfo.optJSONObject("profile");
@@ -3123,6 +3136,14 @@ public class MainActivity extends Activity {
                                 pendingPhoneCaptchaCode = "";
                                 if (!retryCode.isEmpty()) performPhoneCaptchaLogin(retryPhone, retryCode);
                                 else sendPhoneCaptcha(retryPhone);
+                            } else if (pendingPasswordLogin) {
+                                boolean retryEmail = pendingPasswordLoginEmail;
+                                String retryAccount = pendingPasswordAccount;
+                                String retrySecret = pendingPasswordSecret;
+                                pendingPasswordLogin = false;
+                                pendingPasswordAccount = "";
+                                pendingPasswordSecret = "";
+                                performPasswordLogin(retryEmail, retryAccount, retrySecret);
                             } else {
                                 check(base);
                             }
