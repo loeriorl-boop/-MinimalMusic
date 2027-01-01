@@ -2664,38 +2664,19 @@ public class MainActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if(immersivePlayback && event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0) {
             switch(event.getKeyCode()) {
-                case KeyEvent.KEYCODE_DPAD_UP:
-                    playQueueStep(-1);
-                    return true;
-                case KeyEvent.KEYCODE_DPAD_DOWN:
-                    playQueueStep(1);
-                    return true;
-                case KeyEvent.KEYCODE_DPAD_LEFT:
-                    seekPlayback(-10000L);
-                    return true;
-                case KeyEvent.KEYCODE_DPAD_RIGHT:
-                    seekPlayback(10000L);
-                    return true;
-                case KeyEvent.KEYCODE_DPAD_CENTER:
-                case KeyEvent.KEYCODE_ENTER:
-                case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                // Let DPAD and ENTER reach Android's focused-view navigation.
                 case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
-                    togglePlayback();
-                    return true;
+                    togglePlayback(); return true;
                 case KeyEvent.KEYCODE_MEDIA_PLAY:
-                    if(player!=null) player.play();
-                    return true;
+                    if(player!=null) player.play(); return true;
                 case KeyEvent.KEYCODE_MEDIA_PAUSE:
-                    if(player!=null) player.pause();
-                    return true;
+                    if(player!=null) player.pause(); return true;
                 case KeyEvent.KEYCODE_MENU:
                 case KeyEvent.KEYCODE_INFO:
                 case KeyEvent.KEYCODE_GUIDE:
-                    showQueue();
-                    return true;
+                    showQueue(); return true;
                 case KeyEvent.KEYCODE_SETTINGS:
-                    showPlaybackOptions();
-                    return true;
+                    showPlaybackOptions(); return true;
             }
         }
         return super.dispatchKeyEvent(event);
