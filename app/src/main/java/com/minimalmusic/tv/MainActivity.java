@@ -1041,7 +1041,7 @@ public class MainActivity extends Activity {
         web.getSettings().setJavaScriptCanOpenWindowsAutomatically(true);
         web.getSettings().setSupportMultipleWindows(false);
         web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        web.getSettings().setUserAgentString("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+        web.getSettings().setUserAgentString("Mozilla/5.0 (Linux; Android 7.1.2; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
         android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web,true);
         TextView webStatus=label("正在加载网易云官网…",12,0xffc78354);
         webStatus.setPadding(dp(8),dp(5),dp(8),dp(5));
