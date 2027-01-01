@@ -1140,42 +1140,68 @@ public class MainActivity extends Activity {
         EditText account=new EditText(this);
         account.setSingleLine(true);
         account.setTextSize(16);
-        account.setHint("手机号（中国大陆）或网易云邮箱");
-        account.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        account.setHint(email?"手机号（中国大陆）或网易云邮箱":"中国大陆手机号");
+        account.setInputType(email
+            ? android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            : android.text.InputType.TYPE_CLASS_PHONE);
         account.setFocusable(true);
         account.setFocusableInTouchMode(true);
         form.addView(account,new LinearLayout.LayoutParams(-1,dp(52)));
-        EditText password=new EditText(this);
-        password.setSingleLine(true);
-        password.setTextSize(16);
-        password.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        password.setHint("网易云密码");
-        password.setFocusable(true);
-        password.setFocusableInTouchMode(true);
-        LinearLayout.LayoutParams passLp=new LinearLayout.LayoutParams(-1,dp(52));
-        passLp.topMargin=dp(10);
-        form.addView(password,passLp);
-        android.app.AlertDialog loginDialog=new android.app.AlertDialog.Builder(this)
-            .setTitle("网易云账号登录")
-            .setView(form)
-            .setPositiveButton("登录",null)
-            .setNegativeButton("取消",null)
-            .create();
-        loginDialog.setOnShowListener(d->{
-            loginDialog.getButton(-1).setOnClickListener(v->{
-                String identity=account.getText().toString().trim();
-                String secret=password.getText().toString();
-                if(identity.isEmpty()||secret.isEmpty()){
-                    status.setText("请输入账号和密码");
+
+        if(email) {
+            EditText password=new EditText(this);
+            password.setSingleLine(true);
+            password.setTextSize(16);
+            password.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            password.setHint("网易云密码");
+            password.setFocusable(true);
+            password.setFocusableInTouchMode(true);
+            LinearLayout.LayoutParams passLp=new LinearLayout.LayoutParams(-1,dp(52));
+            passLp.topMargin=dp(10);
+            form.addView(password,passLp);
+            android.app.AlertDialog loginDialog=new android.app.AlertDialog.Builder(this)
+                .setTitle("网易云账号登录")
+                .setView(form)
+                .setPositiveButton("登录",null)
+                .setNegativeButton("取消",null)
+                .create();
+            loginDialog.setOnShowListener(d->{
+                loginDialog.getButton(-1).setOnClickListener(v->{
+                    String identity=account.getText().toString().trim();
+                    String secret=password.getText().toString();
+                    if(identity.isEmpty()||secret.isEmpty()){
+                        status.setText("请输入账号和密码");
+                        return;
+                    }
+                    boolean isPhone=!identity.contains("@") && identity.replaceAll("[^0-9]","").length()>=7;
+                    loginDialog.dismiss();
+                    performPasswordLogin(!isPhone,identity,secret);
+                });
+                account.requestFocus();
+            });
+            loginDialog.show();
+        } else {
+            TextView sendCode=actionText("发送验证码");
+            LinearLayout.LayoutParams sendLp=new LinearLayout.LayoutParams(-1,dp(46));
+            sendLp.topMargin=dp(12);
+            form.addView(sendCode,sendLp);
+            android.app.AlertDialog captchaDialog=new android.app.AlertDialog.Builder(this)
+                .setTitle("手机号验证码登录")
+                .setView(form)
+                .setNegativeButton("取消",null)
+                .create();
+            sendCode.setOnClickListener(v->{
+                String phone=account.getText().toString().trim();
+                if(phone.isEmpty()) {
+                    status.setText("请先输入中国大陆手机号");
+                    account.requestFocus();
                     return;
                 }
-                boolean isPhone=!identity.contains("@") && identity.replaceAll("[^0-9]","").length()>=7;
-                loginDialog.dismiss();
-                performPasswordLogin(!isPhone,identity,secret);
+                sendPhoneCaptcha(phone);
             });
-            account.requestFocus();
-        });
-        loginDialog.show();
+            captchaDialog.setOnShowListener(d->account.requestFocus());
+            captchaDialog.show();
+        }
     }
     String normalizeMainlandPhone(String input) {
         String digits=input.replaceAll("[^0-9]","");
