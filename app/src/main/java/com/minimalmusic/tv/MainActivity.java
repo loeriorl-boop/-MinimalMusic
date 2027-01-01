@@ -320,15 +320,13 @@ public class MainActivity extends Activity {
             if (focused) {
                 GradientDrawable d=bg(button?0xffffeadb:0xfffff1e7,button?10:6);
                 d.setStroke(dp(2),0xffc78354);
-                v.setBackground(d);
-                v.setElevation(dp(7));
+                v.setBackground(new android.graphics.drawable.InsetDrawable(d,dp(4),dp(3),dp(4),dp(3)));
+                v.setElevation(dp(2));
                 if(v instanceof TextView) ((TextView)v).setTextColor(0xff754322);
-                v.setScaleX(1.025f); v.setScaleY(1.025f);
             } else {
                 v.setBackground(button?bg(0xfff1e9df,9):bg(0x00000000,6));
                 v.setElevation(0);
                 if(v instanceof TextView) ((TextView)v).setTextColor(button?0xffc78354:0xff20334b);
-                v.setScaleX(1f); v.setScaleY(1f);
             }
         });
     }
@@ -1021,9 +1019,28 @@ public class MainActivity extends Activity {
                 else webStatus.setText("网页已加载。请点击网页中的“登录”按钮。");
             }
         });
+        web.setFocusable(true);
+        web.setFocusableInTouchMode(true);
+        web.setOnKeyListener((view,keyCode,event)->{
+            if(event.getAction()!=KeyEvent.ACTION_DOWN)return true;
+            String command=null;
+            switch(keyCode){
+                case KeyEvent.KEYCODE_DPAD_UP: command="window.__minimalTvMove&&window.__minimalTvMove(0,-42)"; break;
+                case KeyEvent.KEYCODE_DPAD_DOWN: command="window.__minimalTvMove&&window.__minimalTvMove(0,42)"; break;
+                case KeyEvent.KEYCODE_DPAD_LEFT: command="window.__minimalTvMove&&window.__minimalTvMove(-42,0)"; break;
+                case KeyEvent.KEYCODE_DPAD_RIGHT: command="window.__minimalTvMove&&window.__minimalTvMove(42,0)"; break;
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_NUMPAD_ENTER: command="window.__minimalTvClick&&window.__minimalTvClick()"; break;
+                default: return false;
+            }
+            web.evaluateJavascript(command,null);
+            return true;
+        });
         web.setWebViewClient(new android.webkit.WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,String url) { return false; }
             @Override public void onPageFinished(android.webkit.WebView view,String url) {
+                view.evaluateJavascript("(function(){try{if(window.__minimalTvPointer)return;window.__minimalTvPointer={x:Math.max(24,innerWidth/2),y:Math.max(24,innerHeight/2)};var p=document.createElement('div');p.id='__minimal_tv_pointer';p.style.cssText='position:fixed;z-index:2147483647;left:0;top:0;width:22px;height:22px;border:3px solid #c78354;border-radius:50%;background:rgba(255,255,255,.72);box-shadow:0 1px 8px #333;pointer-events:none;transform:translate(-50%,-50%);';document.documentElement.appendChild(p);window.__minimalTvMove=function(dx,dy){var q=window.__minimalTvPointer;q.x=Math.max(2,Math.min(innerWidth-2,q.x+dx));q.y=Math.max(2,Math.min(innerHeight-2,q.y+dy));p.style.left=q.x+'px';p.style.top=q.y+'px';};window.__minimalTvClick=function(){var q=window.__minimalTvPointer;var e=document.elementFromPoint(q.x,q.y);if(!e)return;var t=e.closest('button,a,input,textarea,select,[role=button],[onclick],.u-btn')||e;t.focus&&t.focus();['mouseover','mousemove','mousedown','mouseup','click'].forEach(function(n){t.dispatchEvent(new MouseEvent(n,{bubbles:true,cancelable:true,view:window,clientX:q.x,clientY:q.y,button:0}));});if(t.click)t.click();};p.style.left=window.__minimalTvPointer.x+'px';p.style.top=window.__minimalTvPointer.y+'px';}catch(e){}})();",null);
                 cookieManager.flush();
                 String c1=cookieManager.getCookie("https://music.163.com");
                 String c2=cookieManager.getCookie("https://st.music.163.com");
@@ -1065,6 +1082,7 @@ public class MainActivity extends Activity {
         }));
         dialog.show();
         dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.90),(int)(getResources().getDisplayMetrics().heightPixels*0.90));
+        web.postDelayed(() -> { web.requestFocus(); web.evaluateJavascript("(function(){try{if(window.__minimalTvPointer)return;window.__minimalTvPointer={x:Math.max(24,innerWidth/2),y:Math.max(24,innerHeight/2)};var p=document.createElement('div');p.id='__minimal_tv_pointer';p.style.cssText='position:fixed;z-index:2147483647;left:0;top:0;width:22px;height:22px;border:3px solid #c78354;border-radius:50%;background:rgba(255,255,255,.72);box-shadow:0 1px 8px #333;pointer-events:none;transform:translate(-50%,-50%);';document.documentElement.appendChild(p);window.__minimalTvMove=function(dx,dy){var q=window.__minimalTvPointer;q.x=Math.max(2,Math.min(innerWidth-2,q.x+dx));q.y=Math.max(2,Math.min(innerHeight-2,q.y+dy));p.style.left=q.x+'px';p.style.top=q.y+'px';};window.__minimalTvClick=function(){var q=window.__minimalTvPointer;var e=document.elementFromPoint(q.x,q.y);if(!e)return;var t=e.closest('button,a,input,textarea,select,[role=button],[onclick],.u-btn')||e;t.focus&&t.focus();['mouseover','mousemove','mousedown','mouseup','click'].forEach(function(n){t.dispatchEvent(new MouseEvent(n,{bubbles:true,cancelable:true,view:window,clientX:q.x,clientY:q.y,button:0}));});if(t.click)t.click();};p.style.left=window.__minimalTvPointer.x+'px';p.style.top=window.__minimalTvPointer.y+'px';}catch(e){}})();",null); },350);
     }
     String extractCookieValue(String cookies,String name) {
         for(String part:cookies.split(";")) {
