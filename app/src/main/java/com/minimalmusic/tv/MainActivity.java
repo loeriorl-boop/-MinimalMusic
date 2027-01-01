@@ -1038,7 +1038,7 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new android.webkit.WebChromeClient() {
             @Override public void onProgressChanged(android.webkit.WebView view,int progress) {
                 if(progress<100) webStatus.setText("正在打开网易云官网… "+progress+"%");
-                else webStatus.setText("官网已加载。请在网页右上方选择“登录”。");
+                else webStatus.setText("登录页面已加载。若未显示登录表单，请等待网页内容完成初始化。");
             }
         });
         web.setFocusable(true);
@@ -1070,7 +1070,7 @@ public class MainActivity extends Activity {
         box.setMinimumHeight(dp(420));
         box.addView(web,new LinearLayout.LayoutParams(-1,dp(480)));
         box.addView(webStatus,new LinearLayout.LayoutParams(-1,dp(34)));
-        web.loadUrl("https://music.163.com/");
+        web.loadUrl("https://music.163.com/#/login");
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("网易云官方网页登录")
             .setView(box).setPositiveButton("完成登录并导入",null).setNegativeButton("取消",null).create();
         dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{
