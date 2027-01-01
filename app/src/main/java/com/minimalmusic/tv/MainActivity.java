@@ -366,7 +366,7 @@ public class MainActivity extends Activity {
         right.setPadding(dp(34),dp(24),dp(30),dp(20));
         right.setBackgroundColor(0xfffbfaf7);
         root.addView(right,new LinearLayout.LayoutParams(0,-1,64));
-        TextView settingsEntry=label("⚙  Setting",13,0xffc78354); settingsEntry.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL); settingsEntry.setPadding(dp(8),dp(4),dp(8),dp(4)); settingsEntry.setFocusable(true); settingsEntry.setOnClickListener(v->showSettings()); right.addView(settingsEntry,new LinearLayout.LayoutParams(-1,dp(34)));
+        TextView settingsEntry=label("⚙  Setting",13,0xffc78354); settingsEntry.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL); settingsEntry.setPadding(dp(8),dp(4),dp(8),dp(4)); settingsEntry.setFocusable(true); settingsEntry.setFocusableInTouchMode(false); settingsEntry.setClickable(true); applyTvFocus(settingsEntry,false); settingsEntry.setOnClickListener(v->showSettings()); right.addView(settingsEntry,new LinearLayout.LayoutParams(-1,dp(34)));
 
         playbackTopSpacer=new View(this);playbackTopSpacer.setVisibility(View.VISIBLE);
         right.addView(playbackTopSpacer,new LinearLayout.LayoutParams(1,0,1));
