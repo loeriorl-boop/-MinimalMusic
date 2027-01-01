@@ -1031,14 +1031,14 @@ public class MainActivity extends Activity {
         web.getSettings().setJavaScriptCanOpenWindowsAutomatically(true);
         web.getSettings().setSupportMultipleWindows(false);
         web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        web.getSettings().setUserAgentString("Mozilla/5.0 (Linux; Android 7.1.2; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
+        web.getSettings().setUserAgentString("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
         android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web,true);
         TextView webStatus=label("正在加载网易云官网…",12,0xffc78354);
         webStatus.setPadding(dp(8),dp(5),dp(8),dp(5));
         web.setWebChromeClient(new android.webkit.WebChromeClient() {
             @Override public void onProgressChanged(android.webkit.WebView view,int progress) {
-                if(progress<100) webStatus.setText("正在加载网易云官网… "+progress+"%");
-                else webStatus.setText("网页已加载。请点击网页中的“登录”按钮。");
+                if(progress<100) webStatus.setText("正在打开网易云官网… "+progress+"%");
+                else webStatus.setText("官网已加载。请在网页右上方选择“登录”。");
             }
         });
         web.setFocusable(true);
@@ -1059,7 +1059,7 @@ public class MainActivity extends Activity {
                 }
             }
             @Override public void onReceivedError(android.webkit.WebView view,android.webkit.WebResourceRequest request,android.webkit.WebResourceError error) {
-                if(request.isForMainFrame()) webStatus.setText("网页加载失败："+error.getDescription()+"。可返回后重试。");
+                if(request.isForMainFrame()) webStatus.setText("官网加载失败："+error.getDescription()+"。请检查电视网络后重试。");
             }
             @Override public void onReceivedHttpError(android.webkit.WebView view,android.webkit.WebResourceRequest request,android.webkit.WebResourceResponse response) {
                 if(request.isForMainFrame() && response.getStatusCode()>=400) webStatus.setText("网易云网页返回 HTTP "+response.getStatusCode()+"。");
@@ -1070,7 +1070,7 @@ public class MainActivity extends Activity {
         box.setMinimumHeight(dp(420));
         box.addView(web,new LinearLayout.LayoutParams(-1,dp(480)));
         box.addView(webStatus,new LinearLayout.LayoutParams(-1,dp(34)));
-        web.loadUrl("https://music.163.com/#/login");
+        web.loadUrl("https://music.163.com/");
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("网易云官方网页登录")
             .setView(box).setPositiveButton("完成登录并导入",null).setNegativeButton("取消",null).create();
         dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{
