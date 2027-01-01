@@ -999,7 +999,29 @@ public class MainActivity extends Activity {
     void showNeteaseWebLogin() {
         final android.webkit.CookieManager cookieManager=android.webkit.CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
-        android.webkit.WebView web=new android.webkit.WebView(this);
+        android.webkit.WebView web=new android.webkit.WebView(this) {
+            @Override public boolean dispatchKeyEvent(KeyEvent event) {
+                int key=event.getKeyCode();
+                if(key==KeyEvent.KEYCODE_DPAD_UP || key==KeyEvent.KEYCODE_DPAD_DOWN ||
+                   key==KeyEvent.KEYCODE_DPAD_LEFT || key==KeyEvent.KEYCODE_DPAD_RIGHT ||
+                   key==KeyEvent.KEYCODE_DPAD_CENTER || key==KeyEvent.KEYCODE_ENTER ||
+                   key==KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                    if(event.getAction()==KeyEvent.ACTION_DOWN) {
+                        String js=null;
+                        switch(key) {
+                            case KeyEvent.KEYCODE_DPAD_UP: js="window.__minimalTvMove&&window.__minimalTvMove(0,-48)"; break;
+                            case KeyEvent.KEYCODE_DPAD_DOWN: js="window.__minimalTvMove&&window.__minimalTvMove(0,48)"; break;
+                            case KeyEvent.KEYCODE_DPAD_LEFT: js="window.__minimalTvMove&&window.__minimalTvMove(-48,0)"; break;
+                            case KeyEvent.KEYCODE_DPAD_RIGHT: js="window.__minimalTvMove&&window.__minimalTvMove(48,0)"; break;
+                            default: js="window.__minimalTvClick&&window.__minimalTvClick()"; break;
+                        }
+                        evaluateJavascript(js,null);
+                    }
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+        };
         web.setBackgroundColor(Color.WHITE);
         web.setLayerType(View.LAYER_TYPE_HARDWARE,null);
         web.getSettings().setJavaScriptEnabled(true);
@@ -1021,22 +1043,8 @@ public class MainActivity extends Activity {
         });
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
-        web.setOnKeyListener((view,keyCode,event)->{
-            if(event.getAction()!=KeyEvent.ACTION_DOWN)return true;
-            String command=null;
-            switch(keyCode){
-                case KeyEvent.KEYCODE_DPAD_UP: command="window.__minimalTvMove&&window.__minimalTvMove(0,-42)"; break;
-                case KeyEvent.KEYCODE_DPAD_DOWN: command="window.__minimalTvMove&&window.__minimalTvMove(0,42)"; break;
-                case KeyEvent.KEYCODE_DPAD_LEFT: command="window.__minimalTvMove&&window.__minimalTvMove(-42,0)"; break;
-                case KeyEvent.KEYCODE_DPAD_RIGHT: command="window.__minimalTvMove&&window.__minimalTvMove(42,0)"; break;
-                case KeyEvent.KEYCODE_DPAD_CENTER:
-                case KeyEvent.KEYCODE_ENTER:
-                case KeyEvent.KEYCODE_NUMPAD_ENTER: command="window.__minimalTvClick&&window.__minimalTvClick()"; break;
-                default: return false;
-            }
-            web.evaluateJavascript(command,null);
-            return true;
-        });
+        web.setFocusable(true);
+        web.setFocusableInTouchMode(true);
         web.setWebViewClient(new android.webkit.WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,String url) { return false; }
             @Override public void onPageFinished(android.webkit.WebView view,String url) {
