@@ -311,6 +311,7 @@ public class MainActivity extends Activity {
     }
     LinearLayout loginPanel, appPanel;
     Button logoutButton;
+     private View tvLoginFirstFocus, tvHomeFirstFocus;
     void applyTvFocus(View v, boolean button) {
         v.setFocusable(true);
         v.setFocusableInTouchMode(false);
@@ -366,7 +367,7 @@ public class MainActivity extends Activity {
         right.setPadding(dp(34),dp(24),dp(30),dp(20));
         right.setBackgroundColor(0xfffbfaf7);
         root.addView(right,new LinearLayout.LayoutParams(0,-1,64));
-        TextView settingsEntry=label("⚙  Setting",13,0xffc78354); settingsEntry.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL); settingsEntry.setPadding(dp(8),dp(4),dp(8),dp(4)); settingsEntry.setFocusable(true); settingsEntry.setFocusableInTouchMode(false); settingsEntry.setClickable(true); applyTvFocus(settingsEntry,false); settingsEntry.setOnClickListener(v->showSettings()); right.addView(settingsEntry,new LinearLayout.LayoutParams(-1,dp(34)));
+        TextView settingsEntry=label("⚙  Setting",13,0xffc78354); settingsEntry.setGravity(Gravity.CENTER); settingsEntry.setPadding(dp(10),dp(4),dp(10),dp(4)); settingsEntry.setFocusable(true); settingsEntry.setFocusableInTouchMode(false); settingsEntry.setClickable(true); applyTvFocus(settingsEntry,false); settingsEntry.setOnClickListener(v->showSettings()); LinearLayout.LayoutParams settingsLp=new LinearLayout.LayoutParams(-2,dp(34)); settingsLp.gravity=Gravity.RIGHT; right.addView(settingsEntry,settingsLp);
 
         playbackTopSpacer=new View(this);playbackTopSpacer.setVisibility(View.VISIBLE);
         right.addView(playbackTopSpacer,new LinearLayout.LayoutParams(1,0,1));
@@ -457,6 +458,7 @@ public class MainActivity extends Activity {
         TextView loginHint=label("使用网易云网页登录，或导入已有登录凭证",12,0xff898781);
         p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(7);loginPanel.addView(loginHint,p);
         TextView qrLogin=actionText("扫码登录网易云音乐");
+         tvLoginFirstFocus=qrLogin;
         p=new LinearLayout.LayoutParams(-1,dp(46));p.topMargin=dp(18);loginPanel.addView(qrLogin,p);
         qrLogin.setOnClickListener(v->startQrLogin());
         TextView webLogin=actionText("打开网易云登录页面");
@@ -512,7 +514,7 @@ public class MainActivity extends Activity {
         p=new LinearLayout.LayoutParams(-1,dp(34));p.topMargin=dp(4);appPanel.addView(searchInput,p);
         LinearLayout searchRow=new LinearLayout(this);searchRow.setGravity(Gravity.CENTER_VERTICAL);
         p=new LinearLayout.LayoutParams(-1,dp(32));p.topMargin=dp(3);appPanel.addView(searchRow,p);
-        TextView search=actionText("搜索歌曲");search.setTag("tv_first_focus");searchRow.addView(search,new LinearLayout.LayoutParams(0,-1,1));
+        TextView search=actionText("搜索歌曲");search.setTag("tv_first_focus");tvHomeFirstFocus=search;searchRow.addView(search,new LinearLayout.LayoutParams(0,-1,1));
         search.setOnClickListener(v->{if(podcastSearchMode)searchPodcasts();else searchSongs();});
         TextView features=actionText("更多功能");p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(8);searchRow.addView(features,p);
         features.setOnClickListener(v->showFeatureMenu());
@@ -606,8 +608,9 @@ public class MainActivity extends Activity {
         serverInput.setText(getSharedPreferences("netease_session",MODE_PRIVATE).getString("api_base","https://minimalmusic-netease-api.onrender.com"));
         apiBase=serverInput.getText().toString().trim();
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-        loginPanel.setFocusableInTouchMode(true);
-        loginPanel.requestFocus();
+        loginPanel.setFocusable(false);
+        loginPanel.setFocusableInTouchMode(false);
+        loginPanel.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         serverInput.clearFocus();
         qr.postDelayed(()->restoreSessionOrLogin(),500);
     }
@@ -672,7 +675,7 @@ public class MainActivity extends Activity {
         setPlaybackMixedText(artist,nickname);
         playbackState.setText("已连接网易云音乐");
         loadLibrary("我的歌单","/user/playlist");
-        appPanel.post(() -> focusFirstTvControl(results));
+        appPanel.post(() -> { if(tvHomeFirstFocus!=null && tvHomeFirstFocus.isShown()) tvHomeFirstFocus.requestFocus(); });
     }
     void setLoginLayout(boolean login) {
         // Login and home screens must not inherit the playback page's weighted spacers.
@@ -690,6 +693,7 @@ public class MainActivity extends Activity {
         if(coverFrame!=null)coverFrame.setVisibility(login?View.GONE:View.VISIBLE);
         if(loginPanel!=null)loginPanel.setVisibility(login?View.VISIBLE:View.GONE);
         if(appPanel!=null)appPanel.setVisibility(login?View.GONE:View.VISIBLE);
+        if(login && loginPanel!=null) loginPanel.post(() -> { if(tvLoginFirstFocus!=null && tvLoginFirstFocus.isShown()) tvLoginFirstFocus.requestFocus(); });
     }
     void setFavoriteIcon(boolean filled){
         if(heartTrackView==null)return;
